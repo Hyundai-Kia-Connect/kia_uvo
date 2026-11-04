@@ -67,3 +67,15 @@ PUSH_REFRESH_THROTTLE_S: int = 60
 
 CONF_ENABLE_PUSH: str = "enable_push"
 DEFAULT_ENABLE_PUSH: bool = True
+
+CLIMATE_DURATION_AUTO: str = "auto"
+CLIMATE_DURATION_OPTIONS: tuple[str, ...] = (
+    CLIMATE_DURATION_AUTO,
+    "2",
+    "5",
+    "10",
+    "15",
+    "20",
+    "25",
+    "30",
+)
