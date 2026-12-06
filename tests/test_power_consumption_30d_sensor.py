@@ -14,6 +14,6 @@ async def test_30_day_energy_consumption_can_be_shown_in_another_unit(
 
     assert entity.native_unit_of_measurement == UnitOfEnergyDistance.WATT_HOUR_PER_KM
     entity._sensor_option_unit_of_measurement = (
-        UnitOfEnergyDistance.KILO_WATT_HOUR_PER_100_KM
+        UnitOfEnergyDistance.MILES_PER_KILO_WATT_HOUR
     )
-    assert float(entity.state) == 17.5
+    assert round(float(entity.state), 2) == 3.55

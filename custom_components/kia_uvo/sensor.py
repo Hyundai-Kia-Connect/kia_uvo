@@ -289,6 +289,7 @@ SENSOR_DESCRIPTIONS: Final[tuple[HyundaiKiaSensorEntityDescription, ...]] = (
         device_class=SensorDeviceClass.ENERGY_DISTANCE,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfEnergyDistance.WATT_HOUR_PER_KM,
+        suggested_display_precision=1,
     ),
     HyundaiKiaSensorEntityDescription(
         key="front_left_seat_status",
