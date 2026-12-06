@@ -23,6 +23,7 @@ from homeassistant.const import (
     EntityCategory,
     UnitOfElectricPotential,
     UnitOfEnergy,
+    UnitOfEnergyDistance,
     UnitOfPower,
     UnitOfTime,
 )
@@ -285,8 +286,9 @@ SENSOR_DESCRIPTIONS: Final[tuple[HyundaiKiaSensorEntityDescription, ...]] = (
         key="power_consumption_30d",
         translation_key="power_consumption_30d",
         icon="mdi:car-electric",
+        device_class=SensorDeviceClass.ENERGY_DISTANCE,
         state_class=SensorStateClass.MEASUREMENT,
-        native_unit_of_measurement=f"{UnitOfEnergy.WATT_HOUR}/km",
+        native_unit_of_measurement=UnitOfEnergyDistance.WATT_HOUR_PER_KM,
     ),
     HyundaiKiaSensorEntityDescription(
         key="front_left_seat_status",
