@@ -53,15 +53,6 @@ def _is_electrified(vehicle: Vehicle) -> bool:
     return vehicle.engine_type in (ENGINE_TYPES.EV, ENGINE_TYPES.PHEV)
 
 
-def _has_fuel_engine(vehicle: Vehicle) -> bool:
-    """Return True for vehicles with a combustion engine (ICE, HEV, PHEV)."""
-    return vehicle.engine_type in (
-        ENGINE_TYPES.ICE,
-        ENGINE_TYPES.HEV,
-        ENGINE_TYPES.PHEV,
-    )
-
-
 def _connector_lock_state_name(vehicle: Vehicle) -> str | None:
     """Return the lowercase enum name, or None while unknown."""
     state = vehicle.ev_connector_lock_state
@@ -189,9 +180,10 @@ SENSOR_DESCRIPTIONS: Final[tuple[HyundaiKiaSensorEntityDescription, ...]] = (
         icon="mdi:road-variant",
         device_class=SensorDeviceClass.DISTANCE,
         native_unit_of_measurement=DYNAMIC_UNIT,
-        # The range can be None at setup (kia_uvo #2162), so gate on the engine.
+        # A PHEV's fuel range can be None at setup (kia_uvo #2162).
         exists=lambda vehicle: (
-            _has_fuel_engine(vehicle) or vehicle._fuel_driving_range is not None
+            vehicle.engine_type == ENGINE_TYPES.PHEV
+            or vehicle._fuel_driving_range is not None
         ),
     ),
     HyundaiKiaSensorEntityDescription(
