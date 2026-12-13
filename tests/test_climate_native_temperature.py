@@ -47,3 +47,12 @@ def test_climate_import_uses_supported_temperature_api(caplog) -> None:
     assert not any(
         "provides the deprecated" in record.getMessage() for record in caplog.records
     )
+
+
+@pytest.mark.parametrize(("set_temp", "expected"), [(21.5, 21.5), ("HI", None)])
+def test_native_target_temperature_falls_back_to_set_temp(set_temp, expected) -> None:
+    vehicle = Vehicle(id="v1", name="test", model="test")
+    entity = HyundaiKiaCarClimateControlSwitch(MagicMock(), vehicle)
+    entity.climate_config.set_temp = set_temp
+
+    assert entity.native_target_temperature == expected
