@@ -180,6 +180,11 @@ SENSOR_DESCRIPTIONS: Final[tuple[HyundaiKiaSensorEntityDescription, ...]] = (
         icon="mdi:road-variant",
         device_class=SensorDeviceClass.DISTANCE,
         native_unit_of_measurement=DYNAMIC_UNIT,
+        # A PHEV's fuel range can be None at setup (kia_uvo #2162).
+        exists=lambda vehicle: (
+            vehicle.engine_type == ENGINE_TYPES.PHEV
+            or vehicle._fuel_driving_range is not None
+        ),
     ),
     HyundaiKiaSensorEntityDescription(
         key="fuel_level",
