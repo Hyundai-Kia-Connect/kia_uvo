@@ -1,0 +1,1006 @@
+{
+  "title": "Hyundai / Kia Connect",
+  "config": {
+    "step": {
+      "credentials_password": {
+        "title": "Hyundai / Kia Connect - بيانات الدخول",
+        "description": "أدخل بيانات دخول حسابك.",
+        "data": {
+          "username": "اسم المستخدم",
+          "password": "كلمة المرور",
+          "pin": "رمز PIN"
+        }
+      },
+      "credentials_token": {
+        "title": "Hyundai / Kia Connect - بيانات الدخول",
+        "description": "أدخل بيانات دخول حسابك. تتطلب أوروبا خطوات خاصة للحصول على الرمز — راجع ملف README.",
+        "data": {
+          "username": "اسم المستخدم",
+          "password": "الرمز المميز (Token)",
+          "pin": "رمز PIN"
+        }
+      },
+      "user": {
+        "title": "Hyundai / Kia Connect - المنطقة والعلامة التجارية",
+        "description": "إعداد Hyundai (Bluelink) / Kia (Uvo) Connect للتكامل مع Home Assistant.",
+        "data": {
+          "region": "المنطقة",
+          "brand": "العلامة التجارية"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Hyundai / Kia Connect - إعادة المصادقة",
+        "description": "تعذّرت مصادقة حسابك. انقر على إرسال لإعادة الإعداد."
+      },
+      "select_otp_method": {
+        "title": "اختر طريقة كلمة المرور لمرة واحدة",
+        "description": "يتطلب حسابك التحقق. اختر الطريقة التي تريد بها استلام كلمة المرور لمرة واحدة.",
+        "data": {
+          "method": "طريقة إرسال كلمة المرور لمرة واحدة"
+        }
+      },
+      "enter_otp": {
+        "title": "أدخل كلمة المرور لمرة واحدة",
+        "description": "أدخل رمز التحقق المرسل عبر الطريقة التي اخترتها.",
+        "data": {
+          "otp": "كلمة المرور لمرة واحدة"
+        }
+      },
+      "reconfigure": {
+        "title": "Hyundai / Kia Connect - إعادة الإعداد",
+        "data": {
+          "reconfigure_choice": "ماذا تريد أن تفعل؟"
+        }
+      },
+      "reconfigure_pin": {
+        "title": "Hyundai / Kia Connect - تعيين رمز PIN",
+        "description": "أدخل رمز PIN المطلوب لتفويض الأوامر عن بُعد (القفل وفتح القفل والتكييف) في تطبيق Kia/Hyundai Connect.",
+        "data": {
+          "pin": "رمز PIN"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "تم إعداد الجهاز مسبقًا",
+      "reauth_successful": "تمت إعادة المصادقة بنجاح",
+      "reconfigure_successful": "تمت إعادة الإعداد بنجاح"
+    },
+    "error": {
+      "invalid_auth": "فشل تسجيل الدخول إلى خوادم Hyundai (Bluelink) / Kia (Uvo) Connect. يُرجى استخدام التطبيق الرسمي لتسجيل الخروج ثم تسجيل الدخول مجددًا، ثم المحاولة مرة أخرى.",
+      "invalid_credentials": "اسم المستخدم أو كلمة المرور غير صالحة",
+      "unknown": "خطأ غير متوقع",
+      "password_truncated_hint": "فشلت المصادقة. إذا كانت كلمة المرور أطول من 20 حرفًا، فقد لا يقبل الحساب إلا أول 20 حرفًا منها (لوحظ ذلك في حسابات Hyundai/Kia/Genesis الأوروبية عند تعيين كلمة المرور من هاتف محمول). جرّب أول 20 حرفًا من كلمة المرور."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Hyundai / Kia Connect - الإعدادات",
+        "data": {
+          "scan_interval": "فترة الفحص (بالدقائق)",
+          "force_refresh": "فترة فرض التحديث (بالدقائق)، احذر من ضبطها على قيمة منخفضة جدًا لأنها تستهلك بطارية 12v",
+          "no_force_refresh_hour_start": "ساعة بدء فترة عدم فرض التحديث",
+          "no_force_refresh_hour_finish": "ساعة انتهاء فترة عدم فرض التحديث",
+          "enable_geolocation_entity": "تفعيل كيان الموقع الجغرافي باستخدام OpenStreetMap",
+          "use_email_with_geocode_api": "استخدام بريدك الإلكتروني في Kia لواجهة Geocode البرمجية. يزيد قدرة الاستطلاع لكنه يشارك البريد مع الواجهة البرمجية.",
+          "enable_push": "تفعيل الإشعارات الفورية"
+        },
+        "data_description": {
+          "enable_push": "استقبال تحديثات حالة المركبة فور إرسالها من السيارة بدلًا من انتظار الاستطلاع التالي. منطقة Europe (Beta) فقط تدعم الإشعارات الفورية."
+        }
+      }
+    }
+  },
+  "services": {
+    "force_update": {
+      "name": "فرض التحديث",
+      "description": "إجبار مركبتك على تحديث بياناتها. سيتم تحديث جميع المركبات المرتبطة بنفس حساب المركبة المحددة.",
+      "fields": {
+        "device_id": {
+          "name": "المركبة",
+          "description": "المركبة المستهدفة"
+        }
+      }
+    },
+    "update": {
+      "name": "تحديث",
+      "description": "تحديث بيانات المركبة من ذاكرة الخدمة المؤقتة",
+      "fields": {
+        "device_id": {
+          "name": "المركبة",
+          "description": "المركبة المستهدفة"
+        }
+      }
+    },
+    "start_climate": {
+      "name": "تشغيل التكييف",
+      "description": "يُرجى الاستخدام بحذر - يشغّل التكييف والمحرك. ليست كل الخيارات متاحة في جميع السيارات أو المناطق. استخدم تطبيق سيارتك على الهاتف كدليل وطابق الخيارات المتاحة في سيارتك.",
+      "fields": {
+        "device_id": {
+          "name": "المركبة",
+          "description": "المركبة المستهدفة"
+        },
+        "duration": {
+          "name": "المدة",
+          "description": "مدة تشغيل نظام التكييف. قد تكون المدة القصوى محدودة حسب الطراز/السنة/المنطقة."
+        },
+        "climate": {
+          "name": "التكييف",
+          "description": "تفعيل نظام التدفئة والتهوية والتكييف"
+        },
+        "temperature": {
+          "name": "درجة الحرارة",
+          "description": "ضبط درجة حرارة التكييف. الوحدة خاصة بالمنطقة."
+        },
+        "defrost": {
+          "name": "إزالة الضباب",
+          "description": "إزالة ضباب الزجاج الأمامي"
+        },
+        "heating": {
+          "name": "التدفئة",
+          "description": "ميزات التدفئة مثل النوافذ الأمامية/الخلفية والمرايا الجانبية. تستخدم أوروبا إعدادًا منفصلًا لعجلة القيادة."
+        },
+        "steering_wheel": {
+          "name": "تدفئة عجلة القيادة",
+          "description": "مستوى تدفئة عجلة القيادة. لأوروبا فقط، وتستخدم المناطق الأخرى إعداد التدفئة."
+        },
+        "flseat": {
+          "name": "المقعد الأمامي الأيسر",
+          "description": "إعداد تدفئة وتبريد المقعد الأمامي الأيسر"
+        },
+        "frseat": {
+          "name": "المقعد الأمامي الأيمن",
+          "description": "إعداد تدفئة وتبريد المقعد الأمامي الأيمن"
+        },
+        "rlseat": {
+          "name": "المقعد الخلفي الأيسر",
+          "description": "إعداد تدفئة وتبريد المقعد الخلفي الأيسر"
+        },
+        "rrseat": {
+          "name": "المقعد الخلفي الأيمن",
+          "description": "إعداد تدفئة وتبريد المقعد الخلفي الأيمن"
+        }
+      }
+    },
+    "stop_climate": {
+      "name": "إيقاف التكييف",
+      "description": "يُرجى الاستخدام بحذر - إيقاف السيارة والتكييف",
+      "fields": {
+        "device_id": {
+          "name": "المركبة",
+          "description": "المركبة المستهدفة"
+        }
+      }
+    },
+    "stop_charge": {
+      "name": "إيقاف الشحن",
+      "description": "إيقاف الشحن",
+      "fields": {
+        "device_id": {
+          "name": "المركبة",
+          "description": "المركبة المستهدفة"
+        }
+      }
+    },
+    "start_charge": {
+      "name": "بدء الشحن",
+      "description": "بدء الشحن",
+      "fields": {
+        "device_id": {
+          "name": "المركبة",
+          "description": "المركبة المستهدفة"
+        }
+      }
+    },
+    "lock": {
+      "name": "قفل",
+      "description": "قفل المركبة",
+      "fields": {
+        "device_id": {
+          "name": "المركبة",
+          "description": "المركبة المستهدفة"
+        }
+      }
+    },
+    "unlock": {
+      "name": "فتح القفل",
+      "description": "فتح قفل المركبة",
+      "fields": {
+        "device_id": {
+          "name": "المركبة",
+          "description": "المركبة المستهدفة"
+        }
+      }
+    },
+    "close_charge_port": {
+      "name": "إغلاق منفذ الشحن",
+      "description": "إغلاق منفذ الشحن",
+      "fields": {
+        "device_id": {
+          "name": "المركبة",
+          "description": "المركبة المستهدفة"
+        }
+      }
+    },
+    "open_charge_port": {
+      "name": "فتح منفذ الشحن",
+      "description": "فتح منفذ الشحن",
+      "fields": {
+        "device_id": {
+          "name": "المركبة",
+          "description": "المركبة المستهدفة"
+        }
+      }
+    },
+    "set_charge_limits": {
+      "name": "ضبط حدود الشحن",
+      "description": "يضبط حدود سعة الشحن AC وDC",
+      "fields": {
+        "device_id": {
+          "name": "المركبة",
+          "description": "المركبة المستهدفة"
+        },
+        "dc_limit": {
+          "name": "حد الشحن DC",
+          "description": "أقصى سعة شحن باستخدام شاحن DC"
+        },
+        "ac_limit": {
+          "name": "حد الشحن AC",
+          "description": "أقصى سعة شحن باستخدام شاحن AC"
+        }
+      }
+    },
+    "set_charging_current": {
+      "name": "ضبط تيار الشحن AC",
+      "description": "يضبط سعة تيار الشحن AC",
+      "fields": {
+        "device_id": {
+          "name": "المركبة",
+          "description": "المركبة المستهدفة"
+        },
+        "level": {
+          "name": "تيار الشحن",
+          "description": "نسبة سعة تيار الشحن"
+        }
+      }
+    },
+    "schedule_charging_and_climate": {
+      "name": "جدولة الشحن والتكييف",
+      "description": "يُرجى الاستخدام بحذر - جدولة الشحن والتكييف. ليست كل الخيارات متاحة في جميع السيارات أو المناطق. استخدم تطبيق سيارتك على الهاتف كدليل وطابق الخيارات المتاحة في سيارتك.",
+      "fields": {
+        "device_id": {
+          "name": "المركبة",
+          "description": "المركبة المستهدفة"
+        },
+        "charging_enabled": {
+          "name": "الشحن المجدول",
+          "description": "تفعيل الشحن المجدول"
+        },
+        "first_departure_enabled": {
+          "name": "المغادرة الأولى",
+          "description": "تفعيل المغادرة الأولى"
+        },
+        "first_departure_days": {
+          "name": "أيام المغادرة الأولى",
+          "description": "الأيام التي تنطبق عليها المغادرة الأولى. لا يمكن تركها فارغة."
+        },
+        "first_departure_time": {
+          "name": "وقت المغادرة الأولى",
+          "description": "وقت المغادرة الأولى. استخدم 00 أو 10 أو 20 أو 30 أو 40 أو 50 للدقائق، و00 للثواني"
+        },
+        "second_departure_enabled": {
+          "name": "المغادرة الثانية",
+          "description": "تفعيل المغادرة الثانية"
+        },
+        "second_departure_days": {
+          "name": "أيام المغادرة الثانية",
+          "description": "الأيام التي تنطبق عليها المغادرة الثانية. لا يمكن تركها فارغة."
+        },
+        "second_departure_time": {
+          "name": "وقت المغادرة الثانية",
+          "description": "وقت المغادرة الثانية. استخدم 00 أو 10 أو 20 أو 30 أو 40 أو 50 للدقائق، و00 للثواني"
+        },
+        "off_peak_start_time": {
+          "name": "وقت بدء فترة خارج الذروة",
+          "description": "وقت بدء فترة خارج الذروة. استخدم 00 أو 10 أو 20 أو 30 أو 40 أو 50 للدقائق، و00 للثواني"
+        },
+        "off_peak_end_time": {
+          "name": "وقت انتهاء فترة خارج الذروة",
+          "description": "وقت انتهاء فترة خارج الذروة. استخدم 00 أو 10 أو 20 أو 30 أو 40 أو 50 للدقائق، و00 للثواني"
+        },
+        "off_peak_charge_only_enabled": {
+          "name": "تعريفات خارج الذروة فقط",
+          "description": "عند التفعيل، يتم الشحن فقط خلال فترة خارج الذروة المحددة، وإلا فقد يبدأ الشحن قبل فترة خارج الذروة"
+        },
+        "climate_enabled": {
+          "name": "التكييف",
+          "description": "تفعيل نظام التدفئة والتهوية والتكييف قبل المغادرة"
+        },
+        "temperature": {
+          "name": "درجة الحرارة",
+          "description": "ضبط درجة حرارة التكييف. الوحدة خاصة بالمنطقة."
+        },
+        "temperature_unit": {
+          "name": "وحدة درجة الحرارة",
+          "description": "ضبط وحدة درجة حرارة التكييف. الوحدة خاصة بالمنطقة."
+        },
+        "defrost": {
+          "name": "إزالة الضباب",
+          "description": "إزالة ضباب الزجاج الأمامي قبل المغادرة"
+        }
+      }
+    },
+    "start_hazard_lights": {
+      "name": "تشغيل أضواء التحذير",
+      "description": "تشغيل أضواء التحذير لمدة 30 ثانية.",
+      "fields": {
+        "device_id": {
+          "name": "المركبة",
+          "description": "المركبة المستهدفة"
+        }
+      }
+    },
+    "start_hazard_lights_and_horn": {
+      "name": "تشغيل أضواء التحذير والبوق",
+      "description": "تشغيل أضواء التحذير والبوق لمدة 30 ثانية.",
+      "fields": {
+        "device_id": {
+          "name": "المركبة",
+          "description": "المركبة المستهدفة"
+        }
+      }
+    },
+    "start_valet_mode": {
+      "name": "بدء وضع الخادم (Valet)",
+      "description": "تفعيل وضع الخادم (Valet). إذا فُعّل وضع الخادم عن بُعد أثناء القيادة، تُعطَّل شاشة عرض المركبة.",
+      "fields": {
+        "device_id": {
+          "name": "المركبة",
+          "description": "المركبة المستهدفة"
+        }
+      }
+    },
+    "stop_valet_mode": {
+      "name": "إيقاف وضع الخادم (Valet)",
+      "description": "إلغاء تفعيل وضع الخادم (Valet).",
+      "fields": {
+        "device_id": {
+          "name": "المركبة",
+          "description": "المركبة المستهدفة"
+        }
+      }
+    },
+    "set_windows": {
+      "name": "ضبط النوافذ",
+      "description": "التحكم في نوافذ المركبة. افتح النوافذ أو أغلقها حسب الحاجة.",
+      "fields": {
+        "device_id": {
+          "name": "المركبة",
+          "description": "المركبة المستهدفة"
+        },
+        "flwindow": {
+          "name": "النافذة الأمامية اليسرى",
+          "description": "الإجراء للنافذة الأمامية اليسرى"
+        },
+        "frwindow": {
+          "name": "النافذة الأمامية اليمنى",
+          "description": "الإجراء للنافذة الأمامية اليمنى"
+        },
+        "rlwindow": {
+          "name": "النافذة الخلفية اليسرى",
+          "description": "الإجراء للنافذة الخلفية اليسرى"
+        },
+        "rrwindow": {
+          "name": "النافذة الخلفية اليمنى",
+          "description": "الإجراء للنافذة الخلفية اليمنى"
+        }
+      }
+    },
+    "capture_svm_image": {
+      "name": "التقاط صورة SVM",
+      "description": "بدء التقاط جديد لشاشة الرؤية المحيطية (SVM). تستيقظ المركبة وتلتقط صورة 360 درجة.",
+      "fields": {
+        "device_id": {
+          "name": "المركبة",
+          "description": "المركبة المستهدفة"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "air_temperature": {
+        "name": "ضبط درجة الحرارة"
+      },
+      "car_battery_percentage": {
+        "name": "مستوى بطارية السيارة"
+      },
+      "daily_driving_stats": {
+        "name": "إحصائيات القيادة اليومية"
+      },
+      "data": {
+        "name": "البيانات"
+      },
+      "dtc_count": {
+        "name": "عدد رموز الأعطال (DTC)"
+      },
+      "ev_battery_capacity": {
+        "name": "سعة بطارية المركبة الكهربائية"
+      },
+      "ev_battery_pack_voltage": {
+        "name": "جهد حزمة بطارية المركبة الكهربائية"
+      },
+      "ev_battery_percentage": {
+        "name": "مستوى بطارية المركبة الكهربائية"
+      },
+      "ev_battery_remain": {
+        "name": "الطاقة المتبقية في بطارية المركبة الكهربائية"
+      },
+      "ev_battery_soh_percentage": {
+        "name": "حالة صحة بطارية المركبة الكهربائية"
+      },
+      "ev_battery_temperature_max": {
+        "name": "أقصى حرارة لبطارية المركبة الكهربائية"
+      },
+      "ev_battery_temperature_min": {
+        "name": "أدنى حرارة لبطارية المركبة الكهربائية"
+      },
+      "ev_battery_water_temperature": {
+        "name": "حرارة مياه تبريد بطارية المركبة الكهربائية"
+      },
+      "ev_charging_current": {
+        "name": "حد تيار شحن المركبة الكهربائية"
+      },
+      "ev_charging_power": {
+        "name": "قدرة شحن المركبة الكهربائية"
+      },
+      "ev_driving_range": {
+        "name": "مدى المركبة الكهربائية"
+      },
+      "ev_estimated_current_charge_duration": {
+        "name": "مدة الشحن المقدّرة"
+      },
+      "ev_estimated_fast_charge_duration": {
+        "name": "مدة الشحن السريع المقدّرة"
+      },
+      "ev_estimated_portable_charge_duration": {
+        "name": "مدة الشحن بالشاحن المحمول المقدّرة"
+      },
+      "ev_estimated_station_charge_duration": {
+        "name": "مدة الشحن في المحطة المقدّرة"
+      },
+      "ev_first_departure_time": {
+        "name": "وقت المغادرة الأولى"
+      },
+      "ev_off_peak_end_time": {
+        "name": "وقت انتهاء فترة خارج الذروة"
+      },
+      "ev_off_peak_start_time": {
+        "name": "وقت بدء فترة خارج الذروة"
+      },
+      "ev_second_departure_time": {
+        "name": "وقت المغادرة الثانية"
+      },
+      "ev_target_range_charge_ac": {
+        "name": "نسبة الشحن المستهدفة AC"
+      },
+      "ev_target_range_charge_dc": {
+        "name": "نسبة الشحن المستهدفة DC"
+      },
+      "ev_v2l_discharge_dte": {
+        "name": "المسافة المتبقية لتفريغ V2L"
+      },
+      "ev_v2l_discharge_remain_time": {
+        "name": "الوقت المتبقي لتفريغ V2L"
+      },
+      "ev_v2l_mode": {
+        "name": "وضع V2L"
+      },
+      "front_left_seat_status": {
+        "name": "المقعد الأمامي الأيسر"
+      },
+      "front_right_seat_status": {
+        "name": "المقعد الأمامي الأيمن"
+      },
+      "fuel_driving_range": {
+        "name": "مدى القيادة بالوقود"
+      },
+      "fuel_level": {
+        "name": "مستوى الوقود"
+      },
+      "geocode_name": {
+        "name": "الموقع الجغرافي (العنوان)"
+      },
+      "last_service_distance": {
+        "name": "آخر صيانة"
+      },
+      "last_updated_at": {
+        "name": "آخر تحديث في"
+      },
+      "last_scanned_at": {
+        "name": "آخر فحص في"
+      },
+      "next_service_distance": {
+        "name": "الصيانة التالية"
+      },
+      "odometer": {
+        "name": "عداد المسافات"
+      },
+      "outside_temperature": {
+        "name": "الحرارة الخارجية"
+      },
+      "power_consumption_30d": {
+        "name": "متوسط استهلاك الطاقة لـ 30 يومًا"
+      },
+      "rear_left_seat_status": {
+        "name": "المقعد الخلفي الأيسر"
+      },
+      "rear_right_seat_status": {
+        "name": "المقعد الخلفي الأيمن"
+      },
+      "steering_wheel_heat_step": {
+        "name": "مستوى تدفئة عجلة القيادة"
+      },
+      "todays_daily_driving_stats": {
+        "name": "إحصائيات القيادة لليوم"
+      },
+      "total_driving_range": {
+        "name": "إجمالي مدى القيادة"
+      },
+      "total_power_consumed": {
+        "name": "استهلاك الطاقة لـ 90 يومًا"
+      },
+      "total_power_regenerated": {
+        "name": "استعادة الطاقة لـ 90 يومًا"
+      },
+      "vehicle_identification_number": {
+        "name": "رقم تعريف المركبة"
+      },
+      "ev_first_departure_climate_temperature": {
+        "name": "درجة حرارة تكييف المغادرة الأولى"
+      },
+      "ev_first_departure_days": {
+        "name": "أيام المغادرة الأولى"
+      },
+      "ev_second_departure_climate_temperature": {
+        "name": "درجة حرارة تكييف المغادرة الثانية"
+      },
+      "ev_second_departure_days": {
+        "name": "أيام المغادرة الثانية"
+      },
+      "ev_power_consumption_air_conditioning": {
+        "name": "استهلاك الطاقة لتكييف الهواء"
+      },
+      "ev_power_consumption_battery_cooling": {
+        "name": "استهلاك الطاقة لتبريد البطارية"
+      },
+      "ev_power_consumption_battery_heater": {
+        "name": "استهلاك الطاقة لتدفئة البطارية"
+      },
+      "location_last_updated_at": {
+        "name": "آخر تحديث للموقع"
+      },
+      "ev_v2l_max_power": {
+        "name": "أقصى قدرة لـ V2L"
+      },
+      "ev_v2l_target_soc": {
+        "name": "نسبة الشحن المستهدفة لـ V2L"
+      },
+      "tire_pressure_front_left": {
+        "name": "ضغط الإطارات - الأمامي الأيسر"
+      },
+      "tire_pressure_front_right": {
+        "name": "ضغط الإطارات - الأمامي الأيمن"
+      },
+      "tire_pressure_rear_left": {
+        "name": "ضغط الإطارات - الخلفي الأيسر"
+      },
+      "tire_pressure_rear_right": {
+        "name": "ضغط الإطارات - الخلفي الأيمن"
+      },
+      "drive_mode": {
+        "name": "وضع القيادة"
+      },
+      "svm_status": {
+        "name": "حالة SVM"
+      },
+      "average_fuel_economy_accumulated": {
+        "name": "متوسط استهلاك الوقود (التراكمي)"
+      },
+      "average_fuel_economy_drive": {
+        "name": "متوسط استهلاك الوقود (الرحلة)"
+      },
+      "average_fuel_economy_after_refuel": {
+        "name": "متوسط استهلاك الوقود (بعد التزود بالوقود)"
+      },
+      "gear_position": {
+        "name": "وضع ناقل الحركة"
+      },
+      "ev_connector_lock_state": {
+        "name": "حالة قفل موصل الشحن",
+        "state": {
+          "idle": "خامل",
+          "unlocked": "غير مقفل",
+          "locked": "مقفل",
+          "releasing": "جارٍ التحرير",
+          "locking": "جارٍ القفل",
+          "released": "مُحرَّر"
+        }
+      }
+    },
+    "binary_sensor": {
+      "accessory_on": {
+        "name": "الملحقات"
+      },
+      "air_cleaning_is_on": {
+        "name": "تنقية الهواء"
+      },
+      "air_control_is_on": {
+        "name": "مكيف الهواء"
+      },
+      "auto_cut_battery_prewarning_on": {
+        "name": "تحذير مسبق للفصل التلقائي للبطارية"
+      },
+      "back_left_door_is_locked": {
+        "name": "قفل الباب الخلفي الأيسر"
+      },
+      "back_left_door_is_open": {
+        "name": "الباب الخلفي الأيسر"
+      },
+      "back_left_window_is_open": {
+        "name": "النافذة الخلفية اليسرى"
+      },
+      "back_right_door_is_locked": {
+        "name": "قفل الباب الخلفي الأيمن"
+      },
+      "back_right_door_is_open": {
+        "name": "الباب الخلفي الأيمن"
+      },
+      "back_right_window_is_open": {
+        "name": "النافذة الخلفية اليمنى"
+      },
+      "back_window_heater_is_on": {
+        "name": "مدفأة النافذة الخلفية"
+      },
+      "brake_fluid_warning_is_on": {
+        "name": "تحذير سائل الفرامل"
+      },
+      "defrost_is_on": {
+        "name": "إزالة الضباب"
+      },
+      "engine_is_running": {
+        "name": "المحرك"
+      },
+      "ev_battery_heating_state": {
+        "name": "تدفئة بطارية المركبة الكهربائية"
+      },
+      "ev_battery_is_charging": {
+        "name": "شحن بطارية المركبة الكهربائية"
+      },
+      "ev_battery_is_plugged_in": {
+        "name": "قابس بطارية المركبة الكهربائية"
+      },
+      "ev_battery_precondition_enabled": {
+        "name": "التهيئة المسبقة لبطارية المركبة الكهربائية"
+      },
+      "ev_battery_winter_mode": {
+        "name": "الوضع الشتوي لبطارية المركبة الكهربائية"
+      },
+      "ev_charge_port_door_is_open": {
+        "name": "منفذ شحن المركبة الكهربائية"
+      },
+      "ev_first_departure_enabled": {
+        "name": "المغادرة المجدولة 1"
+      },
+      "ev_second_departure_enabled": {
+        "name": "المغادرة المجدولة 2"
+      },
+      "front_left_door_is_locked": {
+        "name": "قفل الباب الأمامي الأيسر"
+      },
+      "front_left_door_is_open": {
+        "name": "الباب الأمامي الأيسر"
+      },
+      "front_left_seat_heater_on": {
+        "name": "مدفأة المقعد الأمامي الأيسر"
+      },
+      "front_left_window_is_open": {
+        "name": "النافذة الأمامية اليسرى"
+      },
+      "front_right_door_is_locked": {
+        "name": "قفل الباب الأمامي الأيمن"
+      },
+      "front_right_door_is_open": {
+        "name": "الباب الأمامي الأيمن"
+      },
+      "front_right_seat_heater_on": {
+        "name": "مدفأة المقعد الأمامي الأيمن"
+      },
+      "front_right_window_is_open": {
+        "name": "النافذة الأمامية اليمنى"
+      },
+      "fuel_level_is_low": {
+        "name": "انخفاض مستوى الوقود"
+      },
+      "hazard_lights_on": {
+        "name": "أضواء التحذير"
+      },
+      "headlamp_left_low": {
+        "name": "عطل المصباح الأمامي الأيسر"
+      },
+      "headlamp_right_low": {
+        "name": "عطل المصباح الأمامي الأيمن"
+      },
+      "headlamp_left_high": {
+        "name": "عطل الضوء العالي الأيسر"
+      },
+      "headlamp_right_high": {
+        "name": "عطل الضوء العالي الأيمن"
+      },
+      "headlamp_left_bifunc": {
+        "name": "عطل المصباح الأمامي الأيسر ثنائي الوظيفة"
+      },
+      "headlamp_right_bifunc": {
+        "name": "عطل المصباح الأمامي الأيمن ثنائي الوظيفة"
+      },
+      "headlamp_status": {
+        "name": "حالة المصابيح الأمامية"
+      },
+      "hood_is_open": {
+        "name": "غطاء المحرك"
+      },
+      "ign3": {
+        "name": "IGN3"
+      },
+      "is_locked": {
+        "name": "مقفل"
+      },
+      "rear_left_seat_heater_on": {
+        "name": "مدفأة المقعد الخلفي الأيسر"
+      },
+      "rear_right_seat_heater_on": {
+        "name": "مدفأة المقعد الخلفي الأيمن"
+      },
+      "remote_ignition": {
+        "name": "التشغيل عن بُعد"
+      },
+      "side_mirror_heater_is_on": {
+        "name": "مدفأة المرايا الجانبية"
+      },
+      "sleep_mode_check": {
+        "name": "فحص وضع السكون"
+      },
+      "smart_key_battery_warning_is_on": {
+        "name": "تحذير بطارية المفتاح الذكي"
+      },
+      "steering_wheel_heater_is_on": {
+        "name": "مدفأة عجلة القيادة"
+      },
+      "stop_lamp_left": {
+        "name": "عطل المصباح الخلفي الأيسر"
+      },
+      "stop_lamp_right": {
+        "name": "عطل المصباح الخلفي الأيمن"
+      },
+      "sunroof_is_open": {
+        "name": "فتحة السقف"
+      },
+      "tire_pressure_all_warning_is_on": {
+        "name": "ضغط الإطارات - الكل"
+      },
+      "tire_pressure_front_left_warning_is_on": {
+        "name": "ضغط الإطارات - الأمامي الأيسر"
+      },
+      "tire_pressure_front_right_warning_is_on": {
+        "name": "ضغط الإطارات - الأمامي الأيمن"
+      },
+      "tire_pressure_rear_left_warning_is_on": {
+        "name": "ضغط الإطارات - الخلفي الأيسر"
+      },
+      "tire_pressure_rear_right_warning_is_on": {
+        "name": "ضغط الإطارات - الخلفي الأيمن"
+      },
+      "transmission_condition": {
+        "name": "حالة ناقل الحركة"
+      },
+      "trunk_is_open": {
+        "name": "صندوق الأمتعة"
+      },
+      "turn_signal_left_front": {
+        "name": "إشارة الانعطاف الأمامية اليسرى"
+      },
+      "turn_signal_left_rear": {
+        "name": "إشارة الانعطاف الخلفية اليسرى"
+      },
+      "turn_signal_right_front": {
+        "name": "إشارة الانعطاف الأمامية اليمنى"
+      },
+      "turn_signal_right_rear": {
+        "name": "إشارة الانعطاف الخلفية اليمنى"
+      },
+      "washer_fluid_warning_is_on": {
+        "name": "تحذير سائل الغسيل"
+      },
+      "windshield_front_heater_is_on": {
+        "name": "مدفأة الزجاج الأمامي"
+      },
+      "ev_first_departure_climate_defrost": {
+        "name": "إزالة ضباب المغادرة الأولى"
+      },
+      "ev_first_departure_climate_enabled": {
+        "name": "تكييف المغادرة الأولى"
+      },
+      "ev_second_departure_climate_defrost": {
+        "name": "إزالة ضباب المغادرة الثانية"
+      },
+      "ev_second_departure_climate_enabled": {
+        "name": "تكييف المغادرة الثانية"
+      },
+      "ev_off_peak_charge_only_enabled": {
+        "name": "الشحن خارج الذروة فقط"
+      },
+      "ev_schedule_charge_enabled": {
+        "name": "الشحن المجدول"
+      },
+      "ev_v2l_status": {
+        "name": "حالة V2L"
+      },
+      "ev_v2x_status": {
+        "name": "حالة V2X"
+      },
+      "oil_level_warning_is_on": {
+        "name": "تحذير مستوى الزيت"
+      },
+      "battery_auxiliary_fail_warning_is_on": {
+        "name": "عطل بطارية 12V"
+      },
+      "push_connected": {
+        "name": "الإشعارات الفورية متصلة"
+      }
+    },
+    "lock": {
+      "door_lock": {
+        "name": "قفل الأبواب"
+      }
+    },
+    "button": {
+      "force_refresh": {
+        "name": "فرض التحديث"
+      },
+      "start_hazard_lights": {
+        "name": "تشغيل أضواء التحذير"
+      },
+      "start_hazard_lights_and_horn": {
+        "name": "تشغيل أضواء التحذير والبوق"
+      },
+      "start_valet_mode": {
+        "name": "بدء وضع الخادم (Valet)"
+      },
+      "stop_valet_mode": {
+        "name": "إيقاف وضع الخادم (Valet)"
+      },
+      "open_all_windows": {
+        "name": "فتح جميع النوافذ"
+      },
+      "close_all_windows": {
+        "name": "إغلاق جميع النوافذ"
+      },
+      "vent_all_windows": {
+        "name": "تهوية جميع النوافذ"
+      },
+      "capture_svm_image": {
+        "name": "التقاط صورة SVM"
+      }
+    },
+    "image": {
+      "svm_front": {
+        "name": "كاميرا SVM الأمامية"
+      },
+      "svm_rear": {
+        "name": "كاميرا SVM الخلفية"
+      },
+      "svm_left": {
+        "name": "كاميرا SVM اليسرى"
+      },
+      "svm_right": {
+        "name": "كاميرا SVM اليمنى"
+      },
+      "svm_top": {
+        "name": "منظر SVM العلوي"
+      }
+    },
+    "cover": {
+      "front_left_window": {
+        "name": "النافذة الأمامية اليسرى"
+      },
+      "front_right_window": {
+        "name": "النافذة الأمامية اليمنى"
+      },
+      "back_left_window": {
+        "name": "النافذة الخلفية اليسرى"
+      },
+      "back_right_window": {
+        "name": "النافذة الخلفية اليمنى"
+      }
+    },
+    "switch": {
+      "ev_charging": {
+        "name": "شحن المركبة الكهربائية"
+      },
+      "climate": {
+        "name": "التكييف"
+      },
+      "ev_first_departure_climate_defrost": {
+        "name": "إزالة ضباب المغادرة الأولى"
+      },
+      "ev_first_departure_climate_enabled": {
+        "name": "تكييف المغادرة الأولى"
+      },
+      "ev_first_departure_enabled": {
+        "name": "المغادرة المجدولة 1"
+      },
+      "ev_second_departure_climate_defrost": {
+        "name": "إزالة ضباب المغادرة الثانية"
+      },
+      "ev_second_departure_climate_enabled": {
+        "name": "تكييف المغادرة الثانية"
+      },
+      "ev_second_departure_enabled": {
+        "name": "المغادرة المجدولة 2"
+      },
+      "ev_off_peak_charge_only_enabled": {
+        "name": "الشحن خارج الذروة فقط"
+      },
+      "ev_charge_complete_alarm_before_10min": {
+        "name": "تنبيه اكتمال الشحن (قبل 10 دقائق)"
+      },
+      "ev_charge_complete_alarm_before_20min": {
+        "name": "تنبيه اكتمال الشحن (قبل 20 دقيقة)"
+      },
+      "ev_charge_complete_alarm_before_30min": {
+        "name": "تنبيه اكتمال الشحن (قبل 30 دقيقة)"
+      },
+      "ev_schedule_charge_enabled": {
+        "name": "الشحن المجدول"
+      },
+      "ev_charge_port_door": {
+        "name": "منفذ الشحن"
+      },
+      "valet_mode_control": {
+        "name": "وضع الخادم (Valet)"
+      },
+      "svm_dewarp": {
+        "name": "تصحيح تشوه SVM"
+      }
+    },
+    "climate": {
+      "climate_control": {
+        "name": "التحكم في التكييف"
+      }
+    },
+    "number": {
+      "ev_charge_limits_ac": {
+        "name": "حد الشحن AC"
+      },
+      "ev_charge_limits_dc": {
+        "name": "حد الشحن DC"
+      },
+      "ev_v2l_discharge_limit": {
+        "name": "حد V2L"
+      }
+    },
+    "device_tracker": {
+      "location": {
+        "name": "الموقع"
+      }
+    },
+    "time": {
+      "ev_off_peak_start_time": {
+        "name": "وقت بدء الشحن خارج الذروة"
+      },
+      "ev_off_peak_end_time": {
+        "name": "وقت انتهاء الشحن خارج الذروة"
+      }
+    }
+  }
+}
