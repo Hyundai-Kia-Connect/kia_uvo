@@ -140,6 +140,11 @@ SENSOR_DESCRIPTIONS: Final[tuple[HyundaiKiaSensorEntityDescription, ...]] = (
         native_unit_of_measurement=PERCENTAGE,
         device_class=SensorDeviceClass.BATTERY,
         state_class=SensorStateClass.MEASUREMENT,
+        # An EV can have an unknown charge on its first poll.
+        exists=lambda vehicle: (
+            vehicle.engine_type == ENGINE_TYPES.EV
+            or vehicle.ev_battery_percentage is not None
+        ),
     ),
     HyundaiKiaSensorEntityDescription(
         key="ev_battery_soh_percentage",
