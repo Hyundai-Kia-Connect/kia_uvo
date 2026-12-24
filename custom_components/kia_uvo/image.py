@@ -73,10 +73,8 @@ async def async_setup_entry(
             # not wake the car.
             try:
                 await coordinator.async_get_svm_details(vehicle_id)
-            except Exception:
-                _LOGGER.debug(
-                    "SVM initial fetch failed for %s", vehicle_id, exc_info=True
-                )
+            except Exception as ex:
+                _LOGGER.debug("SVM initial fetch failed for %s: %s", vehicle_id, ex)
             for order, view in enumerate(SVM_VIEWS):
                 entities.append(SVMImageEntity(coordinator, vehicle, view, order))
 
