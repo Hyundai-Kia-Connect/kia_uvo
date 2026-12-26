@@ -13,6 +13,8 @@ permissions:
 
 jobs:
   bump-api-dependency:
+    # Scheduled and dispatch triggers also run on public forks.
+    if: github.repository_owner == 'Hyundai-Kia-Connect'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
