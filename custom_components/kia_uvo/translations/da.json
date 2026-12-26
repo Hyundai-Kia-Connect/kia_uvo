@@ -1001,6 +1001,11 @@
       "ev_off_peak_end_time": {
         "name": "Lavpris opladning sluttidspunkt"
       }
+    },
+    "select": {
+      "climate_duration": {
+        "name": "Klimavarighed"
+      }
     }
   }
 }
