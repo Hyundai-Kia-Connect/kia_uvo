@@ -82,15 +82,3 @@ async def test_climate_entity_injects_duration() -> None:
 
     _vehicle_id, options = coordinator.async_start_climate.call_args.args
     assert options.duration == 30
-
-
-def test_duration_option_roundtrip() -> None:
-    """The select stores the raw option; the value resolver maps "auto" to None."""
-    coordinator = _coordinator()
-
-    coordinator.set_climate_duration_option("v1", "30")
-    assert coordinator.get_climate_duration_option("v1") == "30"
-    assert coordinator.climate_duration_value("v1") == 30
-
-    coordinator.set_climate_duration_option("v1", CLIMATE_DURATION_AUTO)
-    assert coordinator.climate_duration_value("v1") is None

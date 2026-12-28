@@ -6,8 +6,9 @@ sends nothing to the car on selection.
 """
 
 import asyncio
+from types import SimpleNamespace
 from typing import Any
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 from hyundai_kia_connect_api import Vehicle
 
@@ -77,3 +78,31 @@ def test_select_default_is_auto_and_set_stores_option() -> None:
 
     assert coordinator.get_climate_duration_option("v1") == "30"
     assert entity.current_option == "30"
+
+
+async def test_added_to_hass_restores_stored_option() -> None:
+    """A previously stored option re-seeds the coordinator after a restart."""
+    coordinator = _coordinator()
+    coordinator.async_add_listener = lambda *_: lambda: None
+    entity = HyundaiKiaConnectSelectEntity(
+        coordinator, SELECT_DESCRIPTIONS[0], _vehicle(True)
+    )
+    entity.async_get_last_state = AsyncMock(return_value=SimpleNamespace(state="30"))
+
+    await entity.async_added_to_hass()
+
+    assert coordinator.get_climate_duration_option("v1") == "30"
+
+
+async def test_added_to_hass_ignores_option_not_in_options() -> None:
+    """A stale restored state outside the option set leaves the default."""
+    coordinator = _coordinator()
+    coordinator.async_add_listener = lambda *_: lambda: None
+    entity = HyundaiKiaConnectSelectEntity(
+        coordinator, SELECT_DESCRIPTIONS[0], _vehicle(True)
+    )
+    entity.async_get_last_state = AsyncMock(return_value=SimpleNamespace(state="99"))
+
+    await entity.async_added_to_hass()
+
+    assert coordinator.get_climate_duration_option("v1") == CLIMATE_DURATION_AUTO

@@ -9,8 +9,10 @@ from typing import Final
 
 from homeassistant.components.select import SelectEntity, SelectEntityDescription
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.restore_state import RestoreEntity
 from hyundai_kia_connect_api import Vehicle
 
 from .const import CLIMATE_DURATION_OPTIONS, DOMAIN
@@ -36,9 +38,7 @@ SELECT_DESCRIPTIONS: Final[tuple[HyundaiKiaSelectDescription, ...]] = (
         icon="mdi:timer",
         options=list(CLIMATE_DURATION_OPTIONS),
         value_fn=lambda coordinator, vid: coordinator.get_climate_duration_option(vid),
-        exists_fn=lambda vehicle: (
-            getattr(vehicle.supports, "climate_duration_setting", None) is True
-        ),
+        exists_fn=lambda vehicle: vehicle.supports.climate_duration_setting is True,
         set_fn=lambda coordinator, vid, option: coordinator.set_climate_duration_option(
             vid, option
         ),
@@ -68,10 +68,13 @@ async def async_setup_entry(
 PARALLEL_UPDATES = 1
 
 
-class HyundaiKiaConnectSelectEntity(SelectEntity, HyundaiKiaConnectEntity):
+class HyundaiKiaConnectSelectEntity(
+    SelectEntity, HyundaiKiaConnectEntity, RestoreEntity
+):
     """Vehicle feature option the user controls directly."""
 
     entity_description: HyundaiKiaSelectDescription
+    _attr_entity_category = EntityCategory.CONFIG
 
     def __init__(
         self,
@@ -83,6 +86,15 @@ class HyundaiKiaConnectSelectEntity(SelectEntity, HyundaiKiaConnectEntity):
         HyundaiKiaConnectEntity.__init__(self, coordinator, vehicle)
         self.entity_description = description
         self._attr_unique_id = f"{DOMAIN}_{vehicle.id}_{description.key}"
+
+    async def async_added_to_hass(self) -> None:
+        """Restore the stored option after a restart."""
+        await super().async_added_to_hass()
+        state = await self.async_get_last_state()
+        if state is not None and state.state in self.options:
+            self.entity_description.set_fn(
+                self.coordinator, self.vehicle.id, state.state
+            )
 
     @property
     def current_option(self) -> str | None:
