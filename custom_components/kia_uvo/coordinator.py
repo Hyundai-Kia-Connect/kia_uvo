@@ -62,6 +62,7 @@ from .const import (
     DEFAULT_USE_EMAIL_WITH_GEOCODE_API,
     DOMAIN,
     PUSH_REFRESH_THROTTLE_S,
+    SW_UPDATE_REFRESH_SECONDS,
     OffPeakChargingMode,
 )
 
@@ -291,6 +292,32 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
             )
             await self.hass.async_add_executor_job(
                 self.vehicle_manager.update_vehicle_with_cached_state, vehicle_id
+            )
+        await self._async_refresh_sw_update(vehicle_id)
+
+    async def _async_refresh_sw_update(self, vehicle_id: str) -> None:
+        """Refresh the week-cadence portal read for one vehicle."""
+        vehicle = self.vehicle_manager.vehicles[vehicle_id]
+        if vehicle.supports.sw_update_info is not True:
+            return
+        stamp = vehicle.sw_update_last_updated_at
+        if stamp is not None and stamp > dt_util.utcnow() - timedelta(
+            seconds=SW_UPDATE_REFRESH_SECONDS
+        ):
+            return
+        try:
+            await self.hass.async_add_executor_job(
+                self.vehicle_manager.update_sw_update_info, vehicle_id
+            )
+        except Exception as err:  # BLE001 — resilient vendor HTTP
+            # Many log viewers show only the first line, not exc_info.
+            _LOGGER.debug(
+                "%s - sw-update portal refresh failed for %s: %s: %s",
+                DOMAIN,
+                vehicle.name,
+                type(err).__name__,
+                err,
+                exc_info=True,
             )
 
     def _log_vehicle_failure(self, vehicle_id: str, err: Exception) -> None:

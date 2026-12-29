@@ -65,6 +65,9 @@ class OffPeakChargingMode(StrEnum):
 
 PUSH_REFRESH_THROTTLE_S: int = 60
 
+# One unauthenticated catalog query per VIN per week; no car wake.
+SW_UPDATE_REFRESH_SECONDS: int = 7 * 24 * 60 * 60
+
 CONF_ENABLE_PUSH: str = "enable_push"
 DEFAULT_ENABLE_PUSH: bool = True
 

@@ -11,6 +11,7 @@ from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import frame
 from homeassistant.helpers.device_registry import DATA_REGISTRY
 from homeassistant.helpers.update_coordinator import UpdateFailed
+from hyundai_kia_connect_api import VehicleSupports
 from hyundai_kia_connect_api.exceptions import (
     AuthenticationError,
     AuthenticationInvalidCredentialsError,
@@ -57,6 +58,7 @@ class _FakeVehicle:
         self.name = name
         self.enabled = True
         self.VIN = None
+        self.supports = VehicleSupports()
 
 
 def _make_coordinator(
