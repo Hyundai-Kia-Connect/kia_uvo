@@ -325,6 +325,14 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
         )
         self.async_set_updated_data(self.data)
 
+    async def async_update_vehicle_cached(self, vehicle_id: str) -> None:
+        """Apply the stored-status read for one vehicle after a push (#2197)."""
+        await self.async_check_and_refresh_token()
+        await self.hass.async_add_executor_job(
+            self.vehicle_manager.update_vehicle_with_cached_state, vehicle_id
+        )
+        self.async_set_updated_data(self.data)
+
     async def async_supports_svm(self, vehicle_id: str) -> bool:
         """Return whether the given vehicle supports SVM.
 
@@ -938,7 +946,7 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
     def _push_status_callback(self, vehicle_id: str, topic_type: str) -> None:
         """Bridged from the transport thread on CarStatus deliveries.
 
-        Schedules a force refresh (throttled, see _schedule_push_refresh)
+        Schedules a cached-status update (throttled, see _schedule_push_refresh)
         so the status entities update without waiting for the next poll.
         """
         _LOGGER.debug(
@@ -947,21 +955,28 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
             vehicle_id,
             topic_type,
         )
-        self.hass.loop.call_soon_threadsafe(self._schedule_push_refresh, vehicle_id)
+        self.hass.loop.call_soon_threadsafe(
+            self._schedule_push_refresh, vehicle_id, topic_type
+        )
 
-    def _schedule_push_refresh(self, vehicle_id: str) -> None:
-        """Schedule a force refresh for a vehicle on the HA event loop.
+    def _schedule_push_refresh(self, vehicle_id: str, topic_type: str) -> None:
+        """Schedule a cached-status update on the HA event loop.
 
-        Throttled against the car's own last_scanned_at: bursty CarStatus
-        pushes overlapping the poll cycle trigger server-side 400-004
-        duplicate-request errors. A skipped refresh is harmless: the
-        next push or poll converges state.
+        The push means the car just reported, so the stored-status read is
+        already fresh — no prewakeup needed (#2197). Throttled against the
+        car's own last_scanned_at: bursty CarStatus pushes overlapping the
+        poll cycle trigger server-side 400-004 duplicate-request errors. A
+        skipped refresh is harmless: the next push or poll converges state.
         """
         vehicle = self.vehicle_manager.vehicles.get(vehicle_id)
         if vehicle is None:
             _LOGGER.debug(
                 "%s - Push refresh skipped for unknown vehicle %s", DOMAIN, vehicle_id
             )
+            return
+        if topic_type == "Connect":
+            # The connection sensor updates via the connection callback.
+            _LOGGER.debug("%s - Push Connect for %s, no refresh", DOMAIN, vehicle_id)
             return
         if vehicle.last_scanned_at is not None and dt.datetime.now(
             dt.UTC
@@ -972,7 +987,7 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
                 vehicle.last_scanned_at,
             )
             return
-        self.hass.async_create_task(self.async_force_refresh_vehicle(vehicle_id))
+        self.hass.async_create_task(self.async_update_vehicle_cached(vehicle_id))
 
     def _push_connection_callback(self, connected: bool) -> None:
         """Bridged from the transport thread on connection state changes.

@@ -322,19 +322,26 @@ class TestCallbacks:
         coordinator = _shim_coordinator(MagicMock())
         call_soon, _ = _patch_hass(coordinator)
         coordinator._push_status_callback("v1", "Status")
-        call_soon.assert_called_with(coordinator._schedule_push_refresh, "v1")
+        call_soon.assert_called_with(coordinator._schedule_push_refresh, "v1", "Status")
 
-    def test_schedule_refresh_for_known_vehicle_tasks_force_refresh(self):
+    def test_schedule_refresh_tasks_cached_update(self):
         coordinator = _shim_coordinator(MagicMock())
         _, created = _patch_hass(coordinator)
-        coordinator._schedule_push_refresh("v1")
+        coordinator._schedule_push_refresh("v1", "Status")
         assert len(created) == 1
-        assert created[0].cr_code.co_name == "async_force_refresh_vehicle"
+        assert created[0].cr_code.co_name == "async_update_vehicle_cached"
+        created[0].close()
+
+    def test_connect_push_skips_refresh(self):
+        coordinator = _shim_coordinator(MagicMock())
+        _, created = _patch_hass(coordinator)
+        coordinator._schedule_push_refresh("v1", "Connect")
+        assert created == []
 
     def test_schedule_refresh_skips_unknown_vehicle(self):
         coordinator = _shim_coordinator(MagicMock())
         _, created = _patch_hass(coordinator)
-        coordinator._schedule_push_refresh("ghost")
+        coordinator._schedule_push_refresh("ghost", "Status")
         assert created == []
 
     def test_connection_callback_bridges_to_loop(self):
@@ -356,19 +363,19 @@ class TestForceRefreshThrottle:
 
     def test_push_refresh_runs_from_no_scan(self):
         coordinator, created = self._coordinator_with_vehicle(None)
-        coordinator._schedule_push_refresh("v1")
-        assert [c.cr_code.co_name for c in created] == ["async_force_refresh_vehicle"]
+        coordinator._schedule_push_refresh("v1", "Status")
+        assert [c.cr_code.co_name for c in created] == ["async_update_vehicle_cached"]
 
     def test_push_refresh_throttled_within_60s_of_last_scan(self):
         recent = dt.datetime.now(dt.UTC) - dt.timedelta(seconds=30)
         coordinator, created = self._coordinator_with_vehicle(recent)
-        coordinator._schedule_push_refresh("v1")
+        coordinator._schedule_push_refresh("v1", "Status")
         assert created == []
 
     def test_push_refresh_runs_again_after_the_window(self):
         stale = dt.datetime.now(dt.UTC) - dt.timedelta(seconds=61)
         coordinator, created = self._coordinator_with_vehicle(stale)
-        coordinator._schedule_push_refresh("v1")
+        coordinator._schedule_push_refresh("v1", "Status")
         assert len(created) == 1
         created[0].close()
 
@@ -382,7 +389,7 @@ class TestForceRefreshThrottle:
 
     def test_push_refresh_skips_unknown_vehicle(self):
         coordinator, created = self._coordinator_with_vehicle(None)
-        coordinator._schedule_push_refresh("ghost")
+        coordinator._schedule_push_refresh("ghost", "Status")
         assert created == []
 
 
