@@ -300,8 +300,8 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
         vehicle = self.vehicle_manager.vehicles[vehicle_id]
         if vehicle.supports.sw_update_info is not True:
             return
-        stamp = vehicle.sw_update_last_updated_at
-        if stamp is not None and stamp > dt_util.utcnow() - timedelta(
+        last_updated = vehicle.sw_update_last_updated_at
+        if last_updated is not None and last_updated > dt_util.utcnow() - timedelta(
             seconds=SW_UPDATE_REFRESH_SECONDS
         ):
             return

@@ -626,12 +626,6 @@
           "locking": "锁止中",
           "released": "已释放"
         }
-      },
-      "sw_update_target": {
-        "name": "Infotainment update target"
-      },
-      "sw_update_last_updated_at": {
-        "name": "Infotainment update last checked"
       }
     },
     "binary_sensor": {
@@ -862,9 +856,6 @@
       },
       "push_connected": {
         "name": "推送已连接"
-      },
-      "sw_update_available": {
-        "name": "Infotainment update available"
       }
     },
     "lock": {
@@ -1014,6 +1005,11 @@
     "select": {
       "climate_duration": {
         "name": "空调持续时间"
+      }
+    },
+    "update": {
+      "sw_update": {
+        "name": "Infotainment update"
       }
     }
   }

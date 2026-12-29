@@ -626,12 +626,6 @@
           "locking": "Blokowanie",
           "released": "Zwolniony"
         }
-      },
-      "sw_update_target": {
-        "name": "Docelowa wersja infotainmentu"
-      },
-      "sw_update_last_updated_at": {
-        "name": "Infotainment — ostatnie sprawdzenie aktualizacji"
       }
     },
     "binary_sensor": {
@@ -862,9 +856,6 @@
       },
       "push_connected": {
         "name": "Połączenie push"
-      },
-      "sw_update_available": {
-        "name": "Dostępna aktualizacja infotainmentu"
       }
     },
     "lock": {
@@ -1014,6 +1005,11 @@
     "select": {
       "climate_duration": {
         "name": "Czas klimatyzacji"
+      }
+    },
+    "update": {
+      "sw_update": {
+        "name": "Aktualizacja infotainmentu"
       }
     }
   }

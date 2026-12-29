@@ -620,13 +620,6 @@ SENSOR_DESCRIPTIONS: Final[tuple[HyundaiKiaBinarySensorEntityDescription, ...]] 
         # is None at setup (see the gate in async_setup_entry below).
         exists=lambda vehicle: vehicle.supports.mqtt_push is not False,
     ),
-    HyundaiKiaBinarySensorEntityDescription(
-        key="sw_update_available",
-        translation_key="sw_update_available",
-        icon="mdi:usb",
-        is_on=lambda vehicle: vehicle.sw_update_available,
-        exists=lambda vehicle: vehicle.supports.sw_update_info is True,
-    ),
 )
 
 
