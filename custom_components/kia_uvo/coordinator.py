@@ -337,10 +337,8 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
         async with self._action_lock:
             await self.async_check_and_refresh_token()
             try:
-                # The entity is gated on the new library capability.
-                update_location = self.vehicle_manager.update_vehicle_location
                 updated = await self.hass.async_add_executor_job(
-                    update_location, vehicle_id
+                    self.vehicle_manager.update_vehicle_location, vehicle_id
                 )
             except Exception as err:
                 raise HomeAssistantError(f"Failed to refresh location: {err}") from err
