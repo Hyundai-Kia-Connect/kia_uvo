@@ -25,6 +25,7 @@ def _coordinator_with(vehicle: Vehicle) -> tuple:
     coordinator.vehicle_manager = MagicMock()
     coordinator.vehicle_manager.vehicles = {"v1": vehicle}
     coordinator.hass = _FakeHass()
+    coordinator._sw_update_backoff = {}
     return coordinator, coordinator.vehicle_manager
 
 
@@ -82,3 +83,31 @@ def test_refresh_swallows_portal_failure() -> None:
     asyncio.run(coordinator._async_refresh_sw_update("v1"))  # must not raise
 
     manager.update_sw_update_info.assert_called_once_with("v1")
+
+
+def test_refresh_backs_off_after_portal_failure() -> None:
+    coordinator, manager = _coordinator_with(_vehicle(True, None))
+    manager.update_sw_update_info.side_effect = RuntimeError("portal down")
+    asyncio.run(coordinator._async_refresh_sw_update("v1"))
+
+    asyncio.run(coordinator._async_refresh_sw_update("v1"))
+
+    assert manager.update_sw_update_info.call_count == 1
+
+    coordinator._sw_update_backoff["v1"] = dt.datetime.now(dt.UTC) - dt.timedelta(
+        seconds=1
+    )
+    asyncio.run(coordinator._async_refresh_sw_update("v1"))
+
+    assert manager.update_sw_update_info.call_count == 2
+
+
+def test_refresh_clears_backoff_on_success() -> None:
+    coordinator, _manager = _coordinator_with(_vehicle(True, None))
+    coordinator._sw_update_backoff["v1"] = dt.datetime.now(dt.UTC) - dt.timedelta(
+        seconds=1
+    )
+
+    asyncio.run(coordinator._async_refresh_sw_update("v1"))
+
+    assert coordinator._sw_update_backoff == {}

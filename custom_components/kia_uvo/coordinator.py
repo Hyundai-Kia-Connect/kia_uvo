@@ -63,6 +63,7 @@ from .const import (
     DOMAIN,
     PUSH_REFRESH_THROTTLE_S,
     SW_UPDATE_REFRESH_SECONDS,
+    SW_UPDATE_RETRY_SECONDS,
     OffPeakChargingMode,
 )
 
@@ -101,6 +102,8 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
         self._vehicle_failures: dict[str, int] = {}
         # Climate-duration select option per vehicle ("auto" = lib default).
         self._climate_duration_options: dict[str, str] = {}
+        # Portal-read failure backoff per vehicle (weekly cadence lives in the lib stamps).
+        self._sw_update_backoff: dict[str, dt.datetime] = {}
 
         self.vehicle_manager = VehicleManager(
             region=config_entry.data[CONF_REGION],
@@ -305,11 +308,19 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
             seconds=SW_UPDATE_REFRESH_SECONDS
         ):
             return
+        next_attempt = self._sw_update_backoff.get(vehicle_id)
+        if next_attempt is not None and next_attempt > dt_util.utcnow():
+            return
         try:
             await self.hass.async_add_executor_job(
                 self.vehicle_manager.update_sw_update_info, vehicle_id
             )
+            self._sw_update_backoff.pop(vehicle_id, None)
         except Exception as err:  # BLE001 — resilient vendor HTTP
+            # Retry tomorrow, not every poll; the stamps answer only reads.
+            self._sw_update_backoff[vehicle_id] = dt_util.utcnow() + timedelta(
+                seconds=SW_UPDATE_RETRY_SECONDS
+            )
             # Many log viewers show only the first line, not exc_info.
             _LOGGER.debug(
                 "%s - sw-update portal refresh failed for %s: %s: %s",

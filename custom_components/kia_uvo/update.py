@@ -60,8 +60,13 @@ class HyundaiKiaConnectUpdateEntity(UpdateEntity, HyundaiKiaConnectEntity):
 
     @property
     def latest_version(self) -> str | None:
-        """Published target from the portal read; unknown until it answers."""
-        return self.vehicle.sw_update_target
+        """Target from the portal read; the running build once it says current."""
+        if self.vehicle.sw_update_available is True:
+            return self.vehicle.sw_update_target
+        if self.vehicle.sw_update_available is False:
+            # The read anchored on this build, so the catalog says up to date.
+            return self.vehicle.software_version
+        return None
 
 
 async def async_setup_entry(
