@@ -1001,6 +1001,11 @@
       "ev_off_peak_end_time": {
         "name": "وقت انتهاء الشحن خارج الذروة"
       }
+    },
+    "select": {
+      "climate_duration": {
+        "name": "مدة التحكم بالمناخ"
+      }
     }
   }
 }

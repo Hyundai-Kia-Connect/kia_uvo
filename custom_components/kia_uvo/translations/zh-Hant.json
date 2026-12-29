@@ -1001,6 +1001,11 @@
       "ev_off_peak_end_time": {
         "name": "離峰充電結束時間"
       }
+    },
+    "select": {
+      "climate_duration": {
+        "name": "空調持續時間"
+      }
     }
   }
 }

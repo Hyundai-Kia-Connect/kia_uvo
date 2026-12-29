@@ -86,6 +86,8 @@ def async_setup_services(hass: HomeAssistant) -> bool:
         coordinator = _get_coordinator_from_device(hass, call)
         vehicle_id = _get_vehicle_id_from_device(hass, call)
         duration = call.data.get("duration")
+        if duration is None:
+            duration = coordinator.climate_duration_value(vehicle_id)
         set_temp = call.data.get("temperature")
         climate = call.data.get("climate")
         heating = call.data.get("heating")
