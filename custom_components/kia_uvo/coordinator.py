@@ -91,6 +91,8 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
         self._svm_views: dict[
             str, tuple[tuple[dt.datetime | None, bool], dict[str, bytes]]
         ] = {}
+        # One render at a time: the frontend requests every view at once.
+        self._svm_render_lock = asyncio.Lock()
         # Vehicles whose last poll failed with a vehicle-scoped API error.
         self._failed_vehicles: set[str] = set()
         # Consecutive failed polls per vehicle (drives the "skip it" hint).
@@ -385,14 +387,15 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
         if details is None or not details.image_bytes or not details.image_sizes:
             return None
         key = (details.captured_at, self.svm_dewarp_enabled(vehicle_id))
-        cached = self._svm_views.get(vehicle_id)
-        if cached is not None and cached[0] == key:
-            return cached[1]
-        views: dict[str, bytes] = await self.hass.async_add_executor_job(
-            partial(render_views, details, dewarp=key[1])
-        )
-        self._svm_views[vehicle_id] = (key, views)
-        return views
+        async with self._svm_render_lock:
+            cached = self._svm_views.get(vehicle_id)
+            if cached is not None and cached[0] == key:
+                return cached[1]
+            views: dict[str, bytes] = await self.hass.async_add_executor_job(
+                partial(render_views, details, dewarp=key[1])
+            )
+            self._svm_views[vehicle_id] = (key, views)
+            return views
 
     async def async_check_and_refresh_token(self) -> None:
         """Refresh token if needed via library."""
