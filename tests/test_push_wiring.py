@@ -327,10 +327,17 @@ class TestCallbacks:
     def test_schedule_refresh_tasks_cached_update(self):
         coordinator = _shim_coordinator(MagicMock())
         _, created = _patch_hass(coordinator)
+        # keep the coroutine open: this test awaits it, unlike the name pinners
+        coordinator.hass.async_create_task = created.append
+        vm = coordinator.vehicle_manager
+        cached = MagicMock()
+        vm.update_vehicle_with_cached_state = cached
+        vm.force_refresh_vehicle_state = MagicMock()
         coordinator._schedule_push_refresh("v1", "Status")
-        assert len(created) == 1
-        assert created[0].cr_code.co_name == "async_update_vehicle_cached"
-        created[0].close()
+        assert [c.cr_code.co_name for c in created] == ["async_update_vehicle_cached"]
+        asyncio.run(created[0])
+        cached.assert_called_once_with("v1")
+        vm.force_refresh_vehicle_state.assert_not_called()
 
     def test_connect_push_skips_refresh(self):
         coordinator = _shim_coordinator(MagicMock())

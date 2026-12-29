@@ -962,11 +962,12 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
     def _schedule_push_refresh(self, vehicle_id: str, topic_type: str) -> None:
         """Schedule a cached-status update on the HA event loop.
 
-        The push means the car just reported, so the stored-status read is
-        already fresh — no prewakeup needed (#2197). Throttled against the
-        car's own last_scanned_at: bursty CarStatus pushes overlapping the
-        poll cycle trigger server-side 400-004 duplicate-request errors. A
-        skipped refresh is harmless: the next push or poll converges state.
+        The stored status normally reflects the latest push, although the
+        backend may lag briefly. Avoid waking the car (#2197). Throttled
+        against the car's own last_scanned_at: bursty CarStatus pushes
+        overlapping the poll cycle trigger server-side 400-004
+        duplicate-request errors. A skipped refresh is harmless: the next
+        push or poll converges state.
         """
         vehicle = self.vehicle_manager.vehicles.get(vehicle_id)
         if vehicle is None:
