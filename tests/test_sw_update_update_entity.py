@@ -28,6 +28,12 @@ def _vehicle(
     return vehicle
 
 
+# Live Santa Fe HEV 2026 reads: GSPA headUnitVersion (installed) and the
+# portal's preferred EUR target row.
+_INSTALLED = "MX5.EUR.ccNC.001.002.260312"
+_TARGET = "MX5.EUR.ccNC.001.002.260828"
+
+
 def test_update_platform_is_registered() -> None:
     """The platform only loads when __init__ forwards it."""
     assert Platform.UPDATE in PLATFORMS
@@ -76,6 +82,29 @@ def test_update_entity_unknown_check_stays_unknown() -> None:
     )
 
     assert entity.latest_version is None
+
+
+def test_update_entity_state_on_real_versions() -> None:
+    """HA renders on/off/unknown from the real portal read shapes."""
+    coordinator = HyundaiKiaConnectDataUpdateCoordinator.__new__(
+        HyundaiKiaConnectDataUpdateCoordinator
+    )
+    coordinator.vehicle_manager = MagicMock()
+
+    vehicle = _vehicle(True, _TARGET, True)
+    vehicle.software_version = _INSTALLED
+    entity = HyundaiKiaConnectUpdateEntity(coordinator, UPDATE_DESCRIPTIONS[0], vehicle)
+    assert entity.state == "on"
+
+    vehicle = _vehicle(False, None, False)
+    vehicle.software_version = _INSTALLED
+    entity = HyundaiKiaConnectUpdateEntity(coordinator, UPDATE_DESCRIPTIONS[0], vehicle)
+    assert entity.state == "off"  # latest falls back to the installed build
+
+    vehicle = _vehicle(None, None)
+    vehicle.software_version = _INSTALLED
+    entity = HyundaiKiaConnectUpdateEntity(coordinator, UPDATE_DESCRIPTIONS[0], vehicle)
+    assert entity.state is None
 
 
 def test_setup_creates_entity_only_for_flagged_vehicle() -> None:
