@@ -20,7 +20,13 @@ def _coordinator(result):
     coordinator.vehicle_manager = MagicMock()
     coordinator.vehicle_manager.update_vehicle_location.return_value = result
     coordinator.async_check_and_refresh_token = AsyncMock()
-    coordinator.async_set_updated_data = MagicMock()
+    coordinator.async_update_listeners = MagicMock()
+    coordinator.last_update_success = False
+    coordinator._async_unsub_refresh = MagicMock()
+    coordinator._debounced_refresh = MagicMock()
+    coordinator._listeners = {}
+    coordinator.logger = MagicMock()
+    coordinator.name = "test"
     coordinator.async_refresh = AsyncMock()
     coordinator.data = {}
     coordinator.hass = MagicMock()
@@ -37,7 +43,9 @@ async def test_location_refresh_uses_manager_without_another_poll():
     await coordinator.async_update_vehicle_location("car")
     coordinator.async_check_and_refresh_token.assert_awaited_once()
     coordinator.vehicle_manager.update_vehicle_location.assert_called_once_with("car")
-    coordinator.async_set_updated_data.assert_called_once_with(coordinator.data)
+    assert coordinator.last_update_success is False
+    coordinator._async_unsub_refresh.assert_not_called()
+    coordinator.async_update_listeners.assert_called_once_with()
     coordinator.async_refresh.assert_not_awaited()
     coordinator.vehicle_manager.force_refresh_vehicle_state.assert_not_called()
 
@@ -46,7 +54,7 @@ async def test_no_fix_reports_failure_without_polling():
     coordinator = _coordinator(False)
     with pytest.raises(HomeAssistantError, match="No new GPS fix"):
         await coordinator.async_update_vehicle_location("car")
-    coordinator.async_set_updated_data.assert_not_called()
+    coordinator.async_update_listeners.assert_not_called()
     coordinator.async_refresh.assert_not_awaited()
 
 

@@ -346,7 +346,7 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
                 raise HomeAssistantError(
                     "No new GPS fix was returned. Try again later."
                 )
-            self.async_set_updated_data(self.data)
+            self.async_update_listeners()
 
     async def async_supports_svm(self, vehicle_id: str) -> bool:
         """Return whether the given vehicle supports SVM.
