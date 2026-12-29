@@ -670,6 +670,19 @@ SENSOR_DESCRIPTIONS: Final[tuple[HyundaiKiaSensorEntityDescription, ...]] = (
         state_class=SensorStateClass.MEASUREMENT,
         exists=lambda vehicle: vehicle.average_fuel_economy_unit is not None,
     ),
+    HyundaiKiaSensorEntityDescription(
+        key="sw_update_target",
+        translation_key="sw_update_target",
+        icon="mdi:usb",
+        exists=lambda vehicle: vehicle.supports.sw_update_info is True,
+    ),
+    HyundaiKiaSensorEntityDescription(
+        key="sw_update_last_updated_at",
+        translation_key="sw_update_last_updated_at",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        exists=lambda vehicle: vehicle.supports.sw_update_info is True,
+    ),
 )
 
 
