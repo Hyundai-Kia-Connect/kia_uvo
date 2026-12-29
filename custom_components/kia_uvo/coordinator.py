@@ -8,7 +8,9 @@ import datetime as dt
 from datetime import timedelta
 from functools import partial
 import logging
-from typing import Any, Literal
+import math
+from time import monotonic
+from typing import Any, Literal, TypeVar
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
@@ -33,6 +35,7 @@ from hyundai_kia_connect_api import (
     Vehicle,
     VehicleManager,
     WindowRequestOptions,
+    exceptions as api_exceptions,
 )
 from hyundai_kia_connect_api.const import WINDOW_STATE
 from hyundai_kia_connect_api.exceptions import (
@@ -74,10 +77,19 @@ SIGNAL_SVM_RENDER = DOMAIN + "_{}_svm_render"
 # "check" lets the library pick force or cached, "cached" is the server-side
 # cached state, "force" is an explicit fresh read.
 PollMode = Literal["check", "cached", "force"]
+_T = TypeVar("_T")
+# Older library versions only expose RateLimitingError; the new type arrives with #1723.
+_POLICY_RESTRICTION = getattr(api_exceptions, "PolicyRestrictionError", None)
+_ACCOUNT_ERRORS: tuple[type[APIError], ...] = (RateLimitingError,) + (
+    (_POLICY_RESTRICTION,) if _POLICY_RESTRICTION is not None else ()
+)
 
 
 class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Class to manage fetching data from the API."""
+
+    _account_pause_until: float = 0.0
+    _account_pause_reason: str | None = None
 
     def __init__(self, hass: HomeAssistant, config_entry: ConfigEntry) -> None:
         """Initialize."""
@@ -177,6 +189,8 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
         )
         try:
             await self.async_check_and_refresh_token()
+        except UpdateFailed:
+            raise
         except AuthenticationError as AuthError:
             raise ConfigEntryAuthFailed(AuthError) from AuthError
         except Exception as err:
@@ -231,6 +245,7 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
         APIError is vehicle-scoped. Rate limiting and unknown exceptions are
         account-scoped and raise UpdateFailed so Home Assistant backs off.
         """
+        self._check_account_pause()
         failed: set[str] = set()
         auth_failures = 0
         for vehicle_id in list(self.vehicle_manager.vehicles):
@@ -247,10 +262,10 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
                     raise UpdateFailed(
                         f"Authentication failed for every vehicle: {err}"
                     ) from err
-            except RateLimitingError as err:
-                raise UpdateFailed(
-                    f"Rate limited by the API: {err}", retry_after=2 * 60 * 60
-                ) from err
+            except UpdateFailed:
+                raise
+            except _ACCOUNT_ERRORS as err:
+                raise await self._pause_account(err) from err
             except APIError as err:
                 failed.add(vehicle_id)
                 self._log_vehicle_failure(vehicle_id, err)
@@ -261,24 +276,38 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
             else:
                 self._vehicle_failures.pop(vehicle_id, None)
         self._failed_vehicles = failed
+        if self._account_pause_reason is not None and not failed:
+            self._account_pause_reason = None
+            self._account_pause_until = 0.0
+            _LOGGER.info("%s - Account polling recovered", DOMAIN)
+            if getattr(self, "_push_enabled", False):
+                for vehicle_id in self.vehicle_manager.vehicles:
+                    await self.async_start_push(vehicle_id)
+                    self._check_account_pause()
 
     async def _async_poll_vehicle(self, vehicle_id: str, *, mode: PollMode) -> None:
         """Update one vehicle, falling back to the cached state if a force fails."""
         try:
             if mode == "check":
-                await self.hass.async_add_executor_job(
+                await self._async_vehicle_job(
                     self.vehicle_manager.check_and_force_update_vehicle,
                     self.force_refresh_interval,
                     vehicle_id,
                 )
             elif mode == "force":
-                await self.hass.async_add_executor_job(
+                await self._async_vehicle_job(
                     self.vehicle_manager.force_refresh_vehicle_state, vehicle_id
                 )
             else:
-                await self.hass.async_add_executor_job(
+                await self._async_vehicle_job(
                     self.vehicle_manager.update_vehicle_with_cached_state, vehicle_id
                 )
+        except (
+            UpdateFailed,
+            RateLimitingError,
+            AuthenticationError,
+        ):
+            raise
         except Exception as err:
             if mode == "cached":
                 raise
@@ -289,7 +318,7 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
                 vehicle_id,
                 err,
             )
-            await self.hass.async_add_executor_job(
+            await self._async_vehicle_job(
                 self.vehicle_manager.update_vehicle_with_cached_state, vehicle_id
             )
 
@@ -325,7 +354,7 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
     async def async_force_refresh_vehicle(self, vehicle_id: str) -> None:
         """Force refresh a single vehicle's state."""
         await self.async_check_and_refresh_token()
-        await self.hass.async_add_executor_job(
+        await self._async_vehicle_job(
             self.vehicle_manager.force_refresh_vehicle_state, vehicle_id
         )
         self.async_set_updated_data(self.data)
@@ -360,7 +389,7 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
 
     async def async_get_svm_details(self, vehicle_id: str) -> SVMDetails:
         """Fetch the latest cached SVM image and metadata from the API."""
-        details = await self.hass.async_add_executor_job(
+        details = await self._async_vehicle_job(
             self.vehicle_manager.get_svm_details, vehicle_id
         )
         self._svm_details[vehicle_id] = details
@@ -368,7 +397,7 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
 
     async def async_request_svm_capture(self, vehicle_id: str) -> SVMDetails:
         """Trigger a fresh SVM capture and update the cached details."""
-        details = await self.hass.async_add_executor_job(
+        details = await self._async_vehicle_job(
             self.vehicle_manager.request_svm_capture,
             vehicle_id,
             True,  # acknowledged_warning — capture is always a user-initiated action
@@ -400,11 +429,42 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
             self._svm_views[vehicle_id] = (key, views)
             return views
 
+    def _check_account_pause(self) -> None:
+        remaining = self._account_pause_until - monotonic()
+        if remaining > 0:
+            delay = 7200 if math.isinf(remaining) else math.ceil(remaining)
+            raise UpdateFailed(
+                self._account_pause_reason or "Account requests paused",
+                retry_after=delay,
+            )
+
+    async def _pause_account(self, error: APIError) -> UpdateFailed:
+        if not isinstance(error, RateLimitingError):
+            delay = 7200
+            until = float("inf")
+            reason = f"API policy restriction: {error}. Resolve the restriction in the official app before reloading the integration."
+        else:
+            retry_after = getattr(error, "retry_after", None)
+            delay = max(1, retry_after if retry_after is not None else 7200)
+            until = monotonic() + delay
+            reason = f"Rate limited by the API: {error}"
+        self._account_pause_until = max(self._account_pause_until, until)
+        self._account_pause_reason = reason
+        self._failed_vehicles = set(self.vehicle_manager.vehicles)
+        if getattr(self, "_push_enabled", False):
+            await self.async_stop_push()
+        return UpdateFailed(reason, retry_after=delay)
+
+    async def _async_vehicle_job(self, func: Callable[..., _T], *args: Any) -> _T:
+        self._check_account_pause()
+        try:
+            return await self.hass.async_add_executor_job(func, *args)
+        except _ACCOUNT_ERRORS as error:
+            raise await self._pause_account(error) from error
+
     async def async_check_and_refresh_token(self) -> None:
         """Refresh token if needed via library."""
-        await self.hass.async_add_executor_job(
-            self.vehicle_manager.check_and_refresh_token
-        )
+        await self._async_vehicle_job(self.vehicle_manager.check_and_refresh_token)
         await self._async_save_token()
         self._sync_vehicle_enabled_states()
 
@@ -431,7 +491,7 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
         """Wait for a vehicle action to complete, then refresh the cached data."""
         try:
             await asyncio.sleep(5)
-            await self.hass.async_add_executor_job(
+            await self._async_vehicle_job(
                 self.vehicle_manager.check_action_status,
                 vehicle_id,
                 action_id,
@@ -457,7 +517,7 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
         """
         try:
             await asyncio.sleep(5)
-            await self.hass.async_add_executor_job(
+            await self._async_vehicle_job(
                 self.vehicle_manager.check_action_status,
                 vehicle_id,
                 action_id,
@@ -466,9 +526,11 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
             )
         finally:
             try:
-                await self.hass.async_add_executor_job(
+                await self._async_vehicle_job(
                     self.vehicle_manager.force_refresh_vehicle_state, vehicle_id
                 )
+            except UpdateFailed:
+                raise
             except Exception:
                 _LOGGER.exception("Force refresh after call failed")
             self.async_set_updated_data(self.data)
@@ -500,7 +562,9 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
         async with self._action_lock:
             await self.async_check_and_refresh_token()
             try:
-                action_id = await self.hass.async_add_executor_job(action_fn)
+                action_id = await self._async_vehicle_job(action_fn)
+            except UpdateFailed:
+                raise
             except UnsupportedControlError as err:
                 raise HomeAssistantError(
                     f"Vehicle does not support this action: {err}"
@@ -919,7 +983,7 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
             self.vehicle_manager.set_push_connection_change_callback(
                 self._push_connection_callback
             )
-            started = await self.hass.async_add_executor_job(
+            started = await self._async_vehicle_job(
                 self.vehicle_manager.start_push, vehicle_id
             )
             if started:
