@@ -263,6 +263,7 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
                 raise UpdateFailed(f"Error communicating with API: {err}") from err
             else:
                 self._vehicle_failures.pop(vehicle_id, None)
+                await self._async_refresh_sw_update(vehicle_id)
         self._failed_vehicles = failed
 
     async def _async_poll_vehicle(self, vehicle_id: str, *, mode: PollMode) -> None:
@@ -295,7 +296,6 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
             await self.hass.async_add_executor_job(
                 self.vehicle_manager.update_vehicle_with_cached_state, vehicle_id
             )
-        await self._async_refresh_sw_update(vehicle_id)
 
     async def _async_refresh_sw_update(self, vehicle_id: str) -> None:
         """Check the update catalog once a week for eligible vehicles."""

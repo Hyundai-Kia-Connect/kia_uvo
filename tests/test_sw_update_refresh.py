@@ -30,6 +30,7 @@ def _coordinator_with(vehicle: Vehicle) -> tuple:
     coordinator.vehicle_manager = MagicMock()
     coordinator.vehicle_manager.vehicles = {"v1": vehicle}
     coordinator.hass = _FakeHass()
+    coordinator._vehicle_failures = {}
     coordinator._sw_update_backoff = {}
     return coordinator, coordinator.vehicle_manager
 
@@ -43,11 +44,13 @@ def _vehicle(flag: bool | None, last_updated: dt.datetime | None) -> Vehicle:
     return vehicle
 
 
-def test_refresh_called_when_never_checked() -> None:
+@pytest.mark.asyncio
+async def test_single_vehicle_read_skips_catalog_until_account_poll() -> None:
     coordinator, manager = _coordinator_with(_vehicle(True, None))
+    await coordinator._async_poll_vehicle("v1", mode="cached")
+    manager.update_sw_update_info.assert_not_called()
 
-    asyncio.run(coordinator._async_refresh_sw_update("v1"))
-
+    await coordinator._async_poll_vehicles(mode="cached")
     manager.update_sw_update_info.assert_called_once_with("v1")
 
 
@@ -89,11 +92,11 @@ async def test_poll_waits_for_portal_inputs(field: str) -> None:
     value = getattr(vehicle, field)
     setattr(vehicle, field, False if field == "enabled" else None)
     coordinator, manager = _coordinator_with(vehicle)
-    await coordinator._async_poll_vehicle("v1", mode="cached")
+    await coordinator._async_poll_vehicles(mode="cached")
     manager.update_sw_update_info.assert_not_called()
 
     setattr(vehicle, field, value)
-    await coordinator._async_poll_vehicle("v1", mode="cached")
+    await coordinator._async_poll_vehicles(mode="cached")
     manager.update_sw_update_info.assert_called_once_with("v1")
 
 
