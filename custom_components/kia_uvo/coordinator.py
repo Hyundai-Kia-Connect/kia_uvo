@@ -44,6 +44,7 @@ from hyundai_kia_connect_api.exceptions import (
 from hyundai_kia_connect_api.svm_image import render_views
 
 from .const import (
+    API_LANGUAGES,
     CLIMATE_DURATION_AUTO,
     CONF_BRAND,
     CONF_ENABLE_GEOLOCATION_ENTITY,
@@ -113,7 +114,7 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
             geocode_api_use_email=config_entry.options.get(
                 CONF_USE_EMAIL_WITH_GEOCODE_API, DEFAULT_USE_EMAIL_WITH_GEOCODE_API
             ),
-            language=hass.config.language,
+            language=API_LANGUAGES.get(hass.config.language, hass.config.language),
             token=Token.from_dict(config_entry.data.get(CONF_TOKEN, None))
             if config_entry.data.get(CONF_TOKEN, None)
             else None,
