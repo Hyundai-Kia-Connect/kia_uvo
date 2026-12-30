@@ -348,6 +348,9 @@ class TestCallbacks:
     @pytest.mark.asyncio
     async def test_push_recovers_only_the_reporting_vehicle(self, push):
         coordinator, tasks = push
+        coordinator._async_poll_vehicle = AsyncMock(
+            wraps=coordinator._async_poll_vehicle
+        )
         coordinator.last_update_success = False
         coordinator._failed_vehicles = {"v1", "v2"}
         coordinator._vehicle_failures = {"v1": 1, "v2": 2}
@@ -355,6 +358,7 @@ class TestCallbacks:
         await asyncio.gather(*tasks)
 
         vm = coordinator.vehicle_manager
+        coordinator._async_poll_vehicle.assert_awaited_once_with("v1", mode="cached")
         vm.update_vehicle_with_cached_state.assert_called_once_with("v1")
         vm.force_refresh_vehicle_state.assert_not_called()
         assert coordinator._failed_vehicles == {"v2"}

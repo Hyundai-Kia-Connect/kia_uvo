@@ -971,9 +971,7 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
             await self.async_check_and_refresh_token()
             if not self._push_refresh_due(vehicle_id):
                 return
-            await self.hass.async_add_executor_job(
-                self.vehicle_manager.update_vehicle_with_cached_state, vehicle_id
-            )
+            await self._async_poll_vehicle(vehicle_id, mode="cached")
         except Exception as err:
             _LOGGER.debug(
                 "%s - Cached push update failed: %s", DOMAIN, err, exc_info=True
