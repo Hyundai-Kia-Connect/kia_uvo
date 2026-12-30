@@ -102,7 +102,6 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
         self._vehicle_failures: dict[str, int] = {}
         # Climate-duration select option per vehicle ("auto" = lib default).
         self._climate_duration_options: dict[str, str] = {}
-        # Portal-read failure backoff per vehicle (weekly cadence lives in the lib stamps).
         self._sw_update_backoff: dict[str, dt.datetime] = {}
 
         self.vehicle_manager = VehicleManager(
@@ -299,17 +298,24 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
         await self._async_refresh_sw_update(vehicle_id)
 
     async def _async_refresh_sw_update(self, vehicle_id: str) -> None:
-        """Refresh the week-cadence portal read for one vehicle."""
+        """Check the update catalog once a week for eligible vehicles."""
         vehicle = self.vehicle_manager.vehicles[vehicle_id]
-        if vehicle.supports.sw_update_info is not True:
+        if (
+            not vehicle.enabled
+            or vehicle.supports.sw_update_info is not True
+            or not vehicle.VIN
+            or not vehicle.software_version
+        ):
             return
-        last_updated = vehicle.sw_update_last_updated_at
-        if last_updated is not None and last_updated > dt_util.utcnow() - timedelta(
-            seconds=SW_UPDATE_REFRESH_SECONDS
+        now = dt_util.utcnow()
+        if (
+            vehicle.sw_update_last_updated_at is not None
+            and vehicle.sw_update_last_updated_at
+            > now - timedelta(seconds=SW_UPDATE_REFRESH_SECONDS)
         ):
             return
         next_attempt = self._sw_update_backoff.get(vehicle_id)
-        if next_attempt is not None and next_attempt > dt_util.utcnow():
+        if next_attempt is not None and next_attempt > now:
             return
         try:
             await self.hass.async_add_executor_job(
@@ -317,11 +323,9 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
             )
             self._sw_update_backoff.pop(vehicle_id, None)
         except Exception as err:  # BLE001 — resilient vendor HTTP
-            # Retry tomorrow, not every poll; the stamps answer only reads.
             self._sw_update_backoff[vehicle_id] = dt_util.utcnow() + timedelta(
                 seconds=SW_UPDATE_RETRY_SECONDS
             )
-            # Many log viewers show only the first line, not exc_info.
             _LOGGER.debug(
                 "%s - sw-update portal refresh failed for %s: %s: %s",
                 DOMAIN,
@@ -355,6 +359,10 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
                 vehicle_id,
                 failures,
             )
+
+    def sw_update_portal_available(self, vehicle_id: str) -> bool:
+        """Return whether the last catalog request succeeded or has yet to run."""
+        return vehicle_id not in self._sw_update_backoff
 
     def vehicle_available(self, vehicle_id: str) -> bool:
         """Return False if the vehicle's last poll failed."""

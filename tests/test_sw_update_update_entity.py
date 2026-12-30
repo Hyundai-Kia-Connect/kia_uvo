@@ -66,7 +66,7 @@ def test_update_entity_reports_installed_when_read_says_current() -> None:
     )
     coordinator.vehicle_manager = MagicMock()
     entity = HyundaiKiaConnectUpdateEntity(
-        coordinator, UPDATE_DESCRIPTIONS[0], _vehicle(False, None, False)
+        coordinator, UPDATE_DESCRIPTIONS[0], _vehicle(True, None, False)
     )
 
     assert entity.latest_version == "260312"  # build is in the published set
@@ -78,7 +78,7 @@ def test_update_entity_unknown_check_stays_unknown() -> None:
     )
     coordinator.vehicle_manager = MagicMock()
     entity = HyundaiKiaConnectUpdateEntity(
-        coordinator, UPDATE_DESCRIPTIONS[0], _vehicle(None, None)
+        coordinator, UPDATE_DESCRIPTIONS[0], _vehicle(True, None)
     )
 
     assert entity.latest_version is None
@@ -96,12 +96,12 @@ def test_update_entity_state_on_real_versions() -> None:
     entity = HyundaiKiaConnectUpdateEntity(coordinator, UPDATE_DESCRIPTIONS[0], vehicle)
     assert entity.state == "on"
 
-    vehicle = _vehicle(False, None, False)
+    vehicle = _vehicle(True, None, False)
     vehicle.software_version = _INSTALLED
     entity = HyundaiKiaConnectUpdateEntity(coordinator, UPDATE_DESCRIPTIONS[0], vehicle)
     assert entity.state == "off"  # latest falls back to the installed build
 
-    vehicle = _vehicle(None, None)
+    vehicle = _vehicle(True, None)
     vehicle.software_version = _INSTALLED
     entity = HyundaiKiaConnectUpdateEntity(coordinator, UPDATE_DESCRIPTIONS[0], vehicle)
     assert entity.state is None

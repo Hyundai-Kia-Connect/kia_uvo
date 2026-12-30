@@ -6,9 +6,14 @@ from typing import Any
 from unittest.mock import MagicMock
 
 from hyundai_kia_connect_api import Vehicle
+import pytest
 
 from custom_components.kia_uvo.const import SW_UPDATE_REFRESH_SECONDS
 from custom_components.kia_uvo.coordinator import HyundaiKiaConnectDataUpdateCoordinator
+from custom_components.kia_uvo.update import (
+    UPDATE_DESCRIPTIONS,
+    HyundaiKiaConnectUpdateEntity,
+)
 
 
 class _FakeHass:
@@ -29,14 +34,16 @@ def _coordinator_with(vehicle: Vehicle) -> tuple:
     return coordinator, coordinator.vehicle_manager
 
 
-def _vehicle(flag: bool | None, stamp: dt.datetime | None) -> Vehicle:
+def _vehicle(flag: bool | None, last_updated: dt.datetime | None) -> Vehicle:
     vehicle = Vehicle(id="v1", name="t", model="t")
-    vehicle.supports.sw_update_info = flag  # dynamic — survives lib 5.8.0
-    vehicle.sw_update_last_updated_at = stamp
+    vehicle.supports.sw_update_info = flag
+    vehicle.VIN = "test-vin"
+    vehicle.software_version = "260312"
+    vehicle.sw_update_last_updated_at = last_updated
     return vehicle
 
 
-def test_refresh_called_when_stamp_is_none() -> None:
+def test_refresh_called_when_never_checked() -> None:
     coordinator, manager = _coordinator_with(_vehicle(True, None))
 
     asyncio.run(coordinator._async_refresh_sw_update("v1"))
@@ -44,7 +51,7 @@ def test_refresh_called_when_stamp_is_none() -> None:
     manager.update_sw_update_info.assert_called_once_with("v1")
 
 
-def test_refresh_skipped_when_stamp_fresh() -> None:
+def test_refresh_skipped_when_recently_checked() -> None:
     coordinator, manager = _coordinator_with(
         _vehicle(True, dt.datetime.now(dt.UTC) - dt.timedelta(days=1))
     )
@@ -54,7 +61,7 @@ def test_refresh_skipped_when_stamp_fresh() -> None:
     manager.update_sw_update_info.assert_not_called()
 
 
-def test_refresh_called_when_stamp_older_than_week() -> None:
+def test_refresh_called_when_last_check_older_than_week() -> None:
     coordinator, manager = _coordinator_with(
         _vehicle(
             True,
@@ -68,20 +75,25 @@ def test_refresh_called_when_stamp_older_than_week() -> None:
     manager.update_sw_update_info.assert_called_once_with("v1")
 
 
-def test_refresh_noop_when_flag_not_true() -> None:
-    for flag in (False, None):
-        coordinator, manager = _coordinator_with(_vehicle(flag, None))
-        asyncio.run(coordinator._async_refresh_sw_update("v1"))
-
+@pytest.mark.parametrize("flag", [False, None])
+def test_refresh_noop_when_flag_not_true(flag: bool | None) -> None:
+    coordinator, manager = _coordinator_with(_vehicle(flag, None))
+    asyncio.run(coordinator._async_refresh_sw_update("v1"))
     manager.update_sw_update_info.assert_not_called()
 
 
-def test_refresh_swallows_portal_failure() -> None:
-    coordinator, manager = _coordinator_with(_vehicle(True, None))
-    manager.update_sw_update_info.side_effect = RuntimeError("portal down")
+@pytest.mark.parametrize("field", ["enabled", "VIN", "software_version"])
+@pytest.mark.asyncio
+async def test_poll_waits_for_portal_inputs(field: str) -> None:
+    vehicle = _vehicle(True, None)
+    value = getattr(vehicle, field)
+    setattr(vehicle, field, False if field == "enabled" else None)
+    coordinator, manager = _coordinator_with(vehicle)
+    await coordinator._async_poll_vehicle("v1", mode="cached")
+    manager.update_sw_update_info.assert_not_called()
 
-    asyncio.run(coordinator._async_refresh_sw_update("v1"))  # must not raise
-
+    setattr(vehicle, field, value)
+    await coordinator._async_poll_vehicle("v1", mode="cached")
     manager.update_sw_update_info.assert_called_once_with("v1")
 
 
@@ -102,12 +114,26 @@ def test_refresh_backs_off_after_portal_failure() -> None:
     assert manager.update_sw_update_info.call_count == 2
 
 
-def test_refresh_clears_backoff_on_success() -> None:
-    coordinator, _manager = _coordinator_with(_vehicle(True, None))
+@pytest.mark.asyncio
+async def test_portal_failure_only_disables_update_until_recovery() -> None:
+    vehicle = _vehicle(True, dt.datetime.now(dt.UTC) - dt.timedelta(days=8))
+    vehicle.sw_update_available = True
+    vehicle.sw_update_target = "260828"
+    coordinator, manager = _coordinator_with(vehicle)
+    coordinator.last_update_success = True
+    coordinator._failed_vehicles = set()
+    entity = HyundaiKiaConnectUpdateEntity(coordinator, UPDATE_DESCRIPTIONS[0], vehicle)
+    assert entity.available
+
+    manager.update_sw_update_info.side_effect = RuntimeError("portal down")
+    await coordinator._async_refresh_sw_update("v1")
+    assert coordinator.vehicle_available("v1")
+    assert not entity.available
+
     coordinator._sw_update_backoff["v1"] = dt.datetime.now(dt.UTC) - dt.timedelta(
         seconds=1
     )
-
-    asyncio.run(coordinator._async_refresh_sw_update("v1"))
-
+    manager.update_sw_update_info.side_effect = None
+    await coordinator._async_refresh_sw_update("v1")
+    assert entity.available
     assert coordinator._sw_update_backoff == {}

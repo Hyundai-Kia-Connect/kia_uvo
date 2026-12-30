@@ -1,4 +1,4 @@
-"""Update entity for the infotainment (ccNC) sw-update portal read."""
+"""Infotainment software updates from the EU owner portal."""
 
 from __future__ import annotations
 
@@ -33,14 +33,13 @@ UPDATE_DESCRIPTIONS: Final[tuple[HyundaiKiaUpdateEntityDescription, ...]] = (
         key="sw_update",
         translation_key="sw_update",
         device_class=UpdateDeviceClass.FIRMWARE,
-        # No INSTALL feature: the integration cannot push the update to the car.
         exists=lambda vehicle: vehicle.supports.sw_update_info is True,
     ),
 )
 
 
 class HyundaiKiaConnectUpdateEntity(UpdateEntity, HyundaiKiaConnectEntity):
-    """The infotainment software update from the owner-portal catalog read."""
+    """Report infotainment updates without offering installation."""
 
     def __init__(
         self,
@@ -54,17 +53,22 @@ class HyundaiKiaConnectUpdateEntity(UpdateEntity, HyundaiKiaConnectEntity):
         self._attr_unique_id = f"{DOMAIN}_{vehicle.id}_{description.key}"
 
     @property
+    def available(self) -> bool:
+        return super().available and self.coordinator.sw_update_portal_available(
+            self.vehicle.id
+        )
+
+    @property
     def installed_version(self) -> str | None:
         """Version running on the car; unknown until the first poll."""
         return self.vehicle.software_version
 
     @property
     def latest_version(self) -> str | None:
-        """Target from the portal read; the running build once it says current."""
+        """Return the target version or the installed version if current."""
         if self.vehicle.sw_update_available is True:
             return self.vehicle.sw_update_target
         if self.vehicle.sw_update_available is False:
-            # The read anchored on this build, so the catalog says up to date.
             return self.vehicle.software_version
         return None
 
