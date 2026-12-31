@@ -43,6 +43,7 @@ from .const import (
     DEFAULT_SCAN_INTERVAL,
     DEFAULT_USE_EMAIL_WITH_GEOCODE_API,
     DOMAIN,
+    HOME_ASSISTANT_TO_API_LANGUAGE,
     REGION_EUROPE,
     REGION_EUROPE_CCI,
     REGIONS,
@@ -245,7 +246,9 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             self._vehicle_manager = VehicleManager(
                 region=full_config[CONF_REGION],
                 brand=full_config[CONF_BRAND],
-                language=self.hass.config.language,
+                language=HOME_ASSISTANT_TO_API_LANGUAGE.get(
+                    self.hass.config.language, self.hass.config.language
+                ),
                 username=full_config[CONF_USERNAME],
                 password=full_config[CONF_PASSWORD],
                 pin=full_config[CONF_PIN],
@@ -382,7 +385,9 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             self._vehicle_manager = VehicleManager(
                 region=full_config[CONF_REGION],
                 brand=full_config[CONF_BRAND],
-                language=self.hass.config.language,
+                language=HOME_ASSISTANT_TO_API_LANGUAGE.get(
+                    self.hass.config.language, self.hass.config.language
+                ),
                 username=full_config[CONF_USERNAME],
                 password=full_config[CONF_PASSWORD],
                 pin=full_config[CONF_PIN],
