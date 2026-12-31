@@ -25,7 +25,6 @@ from hyundai_kia_connect_api.exceptions import AuthenticationError
 import voluptuous as vol
 
 from .const import (
-    API_LANGUAGES,
     BRANDS,
     CONF_BRAND,
     CONF_ENABLE_GEOLOCATION_ENTITY,
@@ -44,6 +43,7 @@ from .const import (
     DEFAULT_SCAN_INTERVAL,
     DEFAULT_USE_EMAIL_WITH_GEOCODE_API,
     DOMAIN,
+    HOME_ASSISTANT_TO_API_LANGUAGE,
     REGION_EUROPE,
     REGION_EUROPE_CCI,
     REGIONS,
@@ -246,7 +246,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             self._vehicle_manager = VehicleManager(
                 region=full_config[CONF_REGION],
                 brand=full_config[CONF_BRAND],
-                language=API_LANGUAGES.get(
+                language=HOME_ASSISTANT_TO_API_LANGUAGE.get(
                     self.hass.config.language, self.hass.config.language
                 ),
                 username=full_config[CONF_USERNAME],
@@ -385,7 +385,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             self._vehicle_manager = VehicleManager(
                 region=full_config[CONF_REGION],
                 brand=full_config[CONF_BRAND],
-                language=API_LANGUAGES.get(
+                language=HOME_ASSISTANT_TO_API_LANGUAGE.get(
                     self.hass.config.language, self.hass.config.language
                 ),
                 username=full_config[CONF_USERNAME],

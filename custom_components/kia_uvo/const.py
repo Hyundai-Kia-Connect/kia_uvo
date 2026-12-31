@@ -37,8 +37,7 @@ BRAND_HYUNDAI: str = "Hyundai"
 BRAND_GENESIS: str = "Genesis"
 BRANDS = {1: BRAND_KIA, 2: BRAND_HYUNDAI, 3: BRAND_GENESIS}
 
-# Home Assistant language codes that the API library knows by another code.
-API_LANGUAGES = {"nb": "no"}
+HOME_ASSISTANT_TO_API_LANGUAGE = {"nb": "no"}
 
 CHARGING_CURRENTS = {1: 100, 2: 90, 3: 60}
 
