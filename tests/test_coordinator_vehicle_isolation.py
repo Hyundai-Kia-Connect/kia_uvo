@@ -11,6 +11,7 @@ from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import frame
 from homeassistant.helpers.device_registry import DATA_REGISTRY
 from homeassistant.helpers.update_coordinator import UpdateFailed
+from hyundai_kia_connect_api import exceptions as api_exceptions
 from hyundai_kia_connect_api.exceptions import (
     AuthenticationError,
     AuthenticationInvalidCredentialsError,
@@ -458,3 +459,62 @@ async def test_disabled_device_syncs_to_the_manager() -> None:
     await coordinator.async_check_and_refresh_token()
 
     assert coordinator.vehicle_manager.vehicles["a"].enabled is False
+
+
+@pytest.mark.parametrize("mode", ["check", "force"])
+@pytest.mark.parametrize(
+    "error_type",
+    [RateLimitingError]
+    + (
+        [api_exceptions.PolicyRestrictionError]
+        if hasattr(api_exceptions, "PolicyRestrictionError")
+        else []
+    ),
+)
+async def test_account_restriction_skips_force_fallback_and_other_vehicles(
+    mode, error_type
+):
+    issue = error_type("restricted")
+    if isinstance(issue, RateLimitingError):
+        issue.retry_after = 120
+    coordinator = _make_coordinator(
+        {"a": _FakeVehicle("a"), "b": _FakeVehicle("b")}, {"a": issue}, {}
+    )
+    with pytest.raises(UpdateFailed) as err:
+        await coordinator._async_poll_vehicles(mode=mode)
+    assert coordinator.vehicle_manager.calls == [
+        ("force" if mode == "check" else "force-now", "a")
+    ]
+    assert coordinator._failed_vehicles == {"a", "b"}
+    if isinstance(issue, RateLimitingError):
+        assert 119 <= err.value.retry_after <= 120
+    with pytest.raises(UpdateFailed):
+        await coordinator._async_poll_vehicles(mode="cached")
+    assert len(coordinator.vehicle_manager.calls) == 1
+
+
+async def test_token_check_rate_limit_not_generic_sixty_second_retry():
+    coordinator = _make_coordinator({"a": _FakeVehicle("a")})
+    coordinator.scan_interval = 1800
+    issue = RateLimitingError("rate limited")
+    issue.retry_after = 900
+    coordinator.vehicle_manager.check_and_refresh_token = MagicMock(side_effect=issue)
+    with pytest.raises(UpdateFailed) as err:
+        await coordinator._async_update_data()
+    assert 899 <= err.value.retry_after <= 900
+    with pytest.raises(UpdateFailed):
+        await coordinator.async_check_and_refresh_token()
+    coordinator.vehicle_manager.check_and_refresh_token.assert_called_once()
+
+
+async def test_rate_limit_recovers_after_cooldown(monkeypatch):
+    issue = RateLimitingError("rate limited")
+    issue.retry_after = 120
+    coordinator = _make_coordinator({"a": _FakeVehicle("a")}, {"a": issue})
+    monkeypatch.setattr(coordinator_module, "monotonic", lambda: 100.0)
+    with pytest.raises(UpdateFailed):
+        await coordinator._async_poll_vehicles(mode="cached")
+    coordinator.vehicle_manager.cached_failures.clear()
+    monkeypatch.setattr(coordinator_module, "monotonic", lambda: 221.0)
+    await coordinator._async_poll_vehicles(mode="cached")
+    assert coordinator.vehicle_available("a")
