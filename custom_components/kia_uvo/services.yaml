@@ -352,7 +352,7 @@ schedule_charging_and_climate:
             - label: Saturday
               value: "6"
     first_departure_time:
-      # Time fields take no default: a ticked field would send `false`, which fails parsing.
+      # No time defaults: a ticked field would send `false` and fail to parse.
       required: false
       selector:
         time:
