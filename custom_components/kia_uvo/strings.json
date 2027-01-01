@@ -690,6 +690,11 @@
       "climate_duration": {
         "name": "Climate duration"
       }
+    },
+    "update": {
+      "sw_update": {
+        "name": "Infotainment update"
+      }
     }
   }
 }

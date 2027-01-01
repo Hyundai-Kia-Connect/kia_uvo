@@ -47,6 +47,7 @@ PLATFORMS: list[str] = [
     Platform.IMAGE,
     Platform.SELECT,
     Platform.TIME,
+    Platform.UPDATE,
 ]
 
 

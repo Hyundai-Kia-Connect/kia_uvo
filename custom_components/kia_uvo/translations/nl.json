@@ -1006,6 +1006,11 @@
       "climate_duration": {
         "name": "Duur van de klimaatregeling"
       }
+    },
+    "update": {
+      "sw_update": {
+        "name": "Infotainment update"
+      }
     }
   }
 }
