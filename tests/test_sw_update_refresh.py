@@ -100,14 +100,20 @@ async def test_poll_waits_for_portal_inputs(field: str) -> None:
     manager.update_sw_update_info.assert_called_once_with("v1")
 
 
-def test_refresh_backs_off_after_portal_failure() -> None:
+def test_refresh_backs_off_after_portal_failure(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     coordinator, manager = _coordinator_with(_vehicle(True, None))
-    manager.update_sw_update_info.side_effect = RuntimeError("portal down")
+    manager.update_sw_update_info.side_effect = RuntimeError("test-vin")
     asyncio.run(coordinator._async_refresh_sw_update("v1"))
 
     asyncio.run(coordinator._async_refresh_sw_update("v1"))
 
     assert manager.update_sw_update_info.call_count == 1
+    assert len(caplog.records) == 1
+    assert caplog.records[0].levelname == "WARNING"
+    assert "24 hours" in caplog.text
+    assert "test-vin" not in caplog.text
 
     coordinator._sw_update_backoff["v1"] = dt.datetime.now(dt.UTC) - dt.timedelta(
         seconds=1

@@ -326,13 +326,13 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
             self._sw_update_backoff[vehicle_id] = dt_util.utcnow() + timedelta(
                 seconds=SW_UPDATE_RETRY_SECONDS
             )
-            _LOGGER.debug(
-                "%s - sw-update portal refresh failed for %s: %s: %s",
+            _LOGGER.warning(
+                "%s - Failed to check for infotainment updates for %s (%s). "
+                "Will retry on the first poll after %s hours",
                 DOMAIN,
                 vehicle.name,
                 type(err).__name__,
-                err,
-                exc_info=True,
+                SW_UPDATE_RETRY_SECONDS // 3600,
             )
 
     def _log_vehicle_failure(self, vehicle_id: str, err: Exception) -> None:
