@@ -24,3 +24,21 @@ async def test_open_sets_only_this_window(description) -> None:
         "v1",
         WindowRequestOptions(**{description.window_position: WINDOW_STATE.OPEN}),
     )
+
+
+@pytest.mark.parametrize(
+    ("position", "expected"),
+    [(0, WINDOW_STATE.CLOSED), (49, WINDOW_STATE.VENTILATION), (50, WINDOW_STATE.OPEN)],
+)
+@pytest.mark.asyncio
+async def test_set_position_uses_requested_window(position, expected) -> None:
+    description = COVER_DESCRIPTIONS[0]
+    coordinator = MagicMock()
+    coordinator.async_set_windows = AsyncMock()
+    cover = HyundaiKiaConnectCover(coordinator, description, Vehicle(id="v1"))
+
+    await cover.async_set_cover_position(position=position)
+
+    coordinator.async_set_windows.assert_awaited_once_with(
+        "v1", WindowRequestOptions(**{description.window_position: expected})
+    )
