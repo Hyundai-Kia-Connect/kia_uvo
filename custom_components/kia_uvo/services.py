@@ -380,9 +380,21 @@ def async_unload_services(hass: HomeAssistant) -> None:
         hass.services.async_remove(DOMAIN, service)
 
 
+def _get_device_id(call: ServiceCall) -> str | None:
+    """Return the action's single device ID, or None; `target:` sends a list."""
+    device_id = call.data.get(ATTR_DEVICE_ID)
+    if isinstance(device_id, list):
+        if len(device_id) > 1:
+            raise HomeAssistantError("Target only one vehicle device per action")
+        device_id = device_id[0] if device_id else None
+    return device_id or None
+
+
 def _get_vehicle_id_from_device(hass: HomeAssistant, call: ServiceCall) -> str:
+    device_id = _get_device_id(call)
     coordinators = list(hass.data[DOMAIN].keys())
-    if len(coordinators) == 1:
+    # A named device must still resolve, even when there is only one vehicle.
+    if len(coordinators) == 1 and device_id is None:
         coordinator = cast(
             HyundaiKiaConnectDataUpdateCoordinator, hass.data[DOMAIN][coordinators[0]]
         )
@@ -390,9 +402,11 @@ def _get_vehicle_id_from_device(hass: HomeAssistant, call: ServiceCall) -> str:
         if len(vehicles) == 1:
             return next(iter(vehicles))
 
-    device_entry = device_registry.async_get(hass).async_get(call.data[ATTR_DEVICE_ID])
+    if device_id is None:
+        raise HomeAssistantError("Select a vehicle device for this action")
+    device_entry = device_registry.async_get(hass).async_get(device_id)
     if device_entry is None:
-        raise HomeAssistantError(f"Device {call.data[ATTR_DEVICE_ID]} not found")
+        raise HomeAssistantError(f"Device {device_id} not found")
 
     coordinator = _get_coordinator_from_device(hass, call)
     known_vehicle_ids = coordinator.vehicle_manager.vehicles.keys()
@@ -405,12 +419,8 @@ def _get_vehicle_id_from_device(hass: HomeAssistant, call: ServiceCall) -> str:
     if len(matches) == 1:
         return matches.pop()
     if not matches:
-        raise HomeAssistantError(
-            f"No active vehicle found for device {call.data[ATTR_DEVICE_ID]}"
-        )
-    raise HomeAssistantError(
-        f"Multiple active vehicles found for device {call.data[ATTR_DEVICE_ID]}"
-    )
+        raise HomeAssistantError(f"No active vehicle found for device {device_id}")
+    raise HomeAssistantError(f"Multiple active vehicles found for device {device_id}")
 
 
 def _get_coordinator_from_device(
@@ -422,11 +432,12 @@ def _get_coordinator_from_device(
             HyundaiKiaConnectDataUpdateCoordinator, hass.data[DOMAIN][coordinators[0]]
         )
     else:
-        device_entry = device_registry.async_get(hass).async_get(
-            call.data[ATTR_DEVICE_ID]
-        )
+        device_id = _get_device_id(call)
+        if device_id is None:
+            raise HomeAssistantError("Select a vehicle device for this action")
+        device_entry = device_registry.async_get(hass).async_get(device_id)
         if device_entry is None:
-            raise HomeAssistantError(f"Device {call.data[ATTR_DEVICE_ID]} not found")
+            raise HomeAssistantError(f"Device {device_id} not found")
         config_entry_ids = device_entry.config_entries
         config_entry_id = next(
             (
@@ -442,7 +453,7 @@ def _get_coordinator_from_device(
         )
         if config_entry_id is None:
             raise HomeAssistantError(
-                f"No {DOMAIN} config entry found for device {call.data[ATTR_DEVICE_ID]}"
+                f"No {DOMAIN} config entry found for device {device_id}"
             )
         config_entry = hass.config_entries.async_get_entry(config_entry_id)
         if config_entry is None:
