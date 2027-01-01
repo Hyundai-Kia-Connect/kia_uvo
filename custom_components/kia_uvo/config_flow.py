@@ -22,7 +22,7 @@ from hyundai_kia_connect_api import VehicleManager
 from hyundai_kia_connect_api.ApiImpl import OTPRequest
 from hyundai_kia_connect_api.const import OTP_NOTIFY_TYPE
 from hyundai_kia_connect_api.exceptions import AuthenticationError
-import voluptuous as vol
+import probatio
 
 from .const import (
     BRANDS,
@@ -66,9 +66,9 @@ def _auth_error_base(config: dict[str, Any]) -> str:
     return "invalid_auth"
 
 
-STEP_REGION_DATA_SCHEMA = vol.Schema(
+STEP_REGION_DATA_SCHEMA = probatio.Schema(
     {
-        vol.Required(CONF_REGION): selector(
+        probatio.Required(CONF_REGION): selector(
             {
                 "select": {
                     "options": [
@@ -78,7 +78,7 @@ STEP_REGION_DATA_SCHEMA = vol.Schema(
                 }
             }
         ),
-        vol.Required(CONF_BRAND): selector(
+        probatio.Required(CONF_BRAND): selector(
             {
                 "select": {
                     "options": [
@@ -91,9 +91,9 @@ STEP_REGION_DATA_SCHEMA = vol.Schema(
     }
 )
 
-STEP_RECONFIGURE_DATA_SCHEMA = vol.Schema(
+STEP_RECONFIGURE_DATA_SCHEMA = probatio.Schema(
     {
-        vol.Required("reconfigure_choice"): selector(
+        probatio.Required("reconfigure_choice"): selector(
             {
                 "select": {
                     "options": [
@@ -107,46 +107,46 @@ STEP_RECONFIGURE_DATA_SCHEMA = vol.Schema(
     }
 )
 
-STEP_PIN_ONLY_SCHEMA = vol.Schema(
+STEP_PIN_ONLY_SCHEMA = probatio.Schema(
     {
-        vol.Required(CONF_PIN): selector({"text": {"type": "password"}}),
+        probatio.Required(CONF_PIN): selector({"text": {"type": "password"}}),
     }
 )
 
-STEP_CREDENTIALS_DATA_SCHEMA = vol.Schema(
+STEP_CREDENTIALS_DATA_SCHEMA = probatio.Schema(
     {
-        vol.Required(CONF_USERNAME): str,
-        vol.Required(CONF_PASSWORD): str,
-        vol.Optional(CONF_PIN, default=DEFAULT_PIN): str,
+        probatio.Required(CONF_USERNAME): str,
+        probatio.Required(CONF_PASSWORD): str,
+        probatio.Optional(CONF_PIN, default=DEFAULT_PIN): str,
     }
 )
 
-OPTIONS_SCHEMA = vol.Schema(
+OPTIONS_SCHEMA = probatio.Schema(
     {
-        vol.Required(CONF_SCAN_INTERVAL, default=DEFAULT_SCAN_INTERVAL): vol.All(
-            vol.Coerce(int), vol.Range(min=15, max=999)
-        ),
-        vol.Required(
+        probatio.Required(
+            CONF_SCAN_INTERVAL, default=DEFAULT_SCAN_INTERVAL
+        ): probatio.All(probatio.Coerce(int), probatio.Range(min=15, max=999)),
+        probatio.Required(
             CONF_FORCE_REFRESH_INTERVAL,
             default=DEFAULT_FORCE_REFRESH_INTERVAL,
-        ): vol.All(vol.Coerce(int), vol.Range(min=90, max=9999)),
-        vol.Required(
+        ): probatio.All(probatio.Coerce(int), probatio.Range(min=90, max=9999)),
+        probatio.Required(
             CONF_NO_FORCE_REFRESH_HOUR_START,
             default=DEFAULT_NO_FORCE_REFRESH_HOUR_START,
-        ): vol.All(vol.Coerce(int), vol.Range(min=0, max=23)),
-        vol.Required(
+        ): probatio.All(probatio.Coerce(int), probatio.Range(min=0, max=23)),
+        probatio.Required(
             CONF_NO_FORCE_REFRESH_HOUR_FINISH,
             default=DEFAULT_NO_FORCE_REFRESH_HOUR_FINISH,
-        ): vol.All(vol.Coerce(int), vol.Range(min=0, max=23)),
-        vol.Optional(
+        ): probatio.All(probatio.Coerce(int), probatio.Range(min=0, max=23)),
+        probatio.Optional(
             CONF_ENABLE_GEOLOCATION_ENTITY,
             default=DEFAULT_ENABLE_GEOLOCATION_ENTITY,
         ): bool,
-        vol.Optional(
+        probatio.Optional(
             CONF_USE_EMAIL_WITH_GEOCODE_API,
             default=DEFAULT_USE_EMAIL_WITH_GEOCODE_API,
         ): bool,
-        vol.Optional(
+        probatio.Optional(
             CONF_ENABLE_PUSH,
             default=DEFAULT_ENABLE_PUSH,
         ): bool,
@@ -314,7 +314,9 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 otp_methods.append("SMS")
             return self.async_show_form(
                 step_id="select_otp_method",
-                data_schema=vol.Schema({vol.Required("method"): vol.In(otp_methods)}),
+                data_schema=probatio.Schema(
+                    {probatio.Required("method"): probatio.In(otp_methods)}
+                ),
             )
         method = OTP_NOTIFY_TYPE[user_input["method"]]
         vehicle_manager = self._vehicle_manager
@@ -331,7 +333,8 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         if user_input is None:
             return self.async_show_form(
-                step_id="enter_otp", data_schema=vol.Schema({vol.Required("otp"): str})
+                step_id="enter_otp",
+                data_schema=probatio.Schema({probatio.Required("otp"): str}),
             )
 
         vehicle_manager = self._vehicle_manager
@@ -345,7 +348,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             errors["base"] = "invalid_otp"
             return self.async_show_form(
                 step_id="enter_otp",
-                data_schema=vol.Schema({vol.Required("otp"): str}),
+                data_schema=probatio.Schema({probatio.Required("otp"): str}),
                 errors=errors,
             )
         pending_login_data = self._pending_login_data
@@ -481,7 +484,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if user_input is None:
             return self.async_show_form(
                 step_id="reauth_confirm",
-                data_schema=vol.Schema({}),
+                data_schema=probatio.Schema({}),
             )
         return await self.async_step_user()
 

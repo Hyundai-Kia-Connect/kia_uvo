@@ -10,7 +10,7 @@ A custom integration for Kia Uvo / Hyundai Bluelink. This project uses our under
 
 ## Installation
 
-Requires Home Assistant 2026.8.0 or newer.
+Requires Home Assistant 2026.11.0 or newer.
 
 ### HACS
 
