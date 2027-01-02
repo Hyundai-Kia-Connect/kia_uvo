@@ -37,6 +37,13 @@ BUTTON_DESCRIPTIONS: Final[tuple[HyundaiKiaButtonDescription, ...]] = (
         press_action="async_force_refresh_vehicle",
     ),
     HyundaiKiaButtonDescription(
+        key="refresh_location",
+        translation_key="refresh_location",
+        icon="mdi:map-marker-refresh",
+        press_action="async_update_vehicle_location",
+        exists_fn=lambda vehicle: vehicle.supports.location_refresh is True,
+    ),
+    HyundaiKiaButtonDescription(
         key="start_hazard_lights",
         translation_key="start_hazard_lights",
         icon="mdi:hazard-lights",

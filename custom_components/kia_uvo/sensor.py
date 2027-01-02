@@ -539,6 +539,18 @@ SENSOR_DESCRIPTIONS: Final[tuple[HyundaiKiaSensorEntityDescription, ...]] = (
         icon="mdi:map-clock",
         device_class=SensorDeviceClass.TIMESTAMP,
         entity_category=EntityCategory.DIAGNOSTIC,
+        exists=lambda vehicle: (
+            vehicle.location_last_updated_at is not None
+            or vehicle.supports.location_refresh is True
+        ),
+    ),
+    HyundaiKiaSensorEntityDescription(
+        key="location_last_received_at",
+        translation_key="location_last_received_at",
+        icon="mdi:map-clock",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        exists=lambda vehicle: vehicle.supports.location_refresh is True,
     ),
     # Transient like _air_temperature above: some backends (AU/NZ)
     # report the TPMS no-data sentinel whenever the car is parked

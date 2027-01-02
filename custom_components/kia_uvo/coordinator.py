@@ -379,6 +379,24 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
         )
         self.async_set_updated_data(self.data)
 
+    async def async_update_vehicle_location(self, vehicle_id: str) -> None:
+        """Request a GPS fix without polling other vehicle state."""
+        if self._action_lock.locked():
+            raise HomeAssistantError("Another vehicle action is in progress.")
+        async with self._action_lock:
+            await self.async_check_and_refresh_token()
+            try:
+                updated = await self.hass.async_add_executor_job(
+                    self.vehicle_manager.update_vehicle_location, vehicle_id
+                )
+            except Exception as err:
+                raise HomeAssistantError(f"Failed to refresh location: {err}") from err
+            if not updated:
+                raise HomeAssistantError(
+                    "No new GPS fix was returned. Try again later."
+                )
+            self.async_update_listeners()
+
     async def async_supports_svm(self, vehicle_id: str) -> bool:
         """Return whether the given vehicle supports SVM.
 
