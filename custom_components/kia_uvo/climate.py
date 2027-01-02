@@ -6,9 +6,12 @@ import asyncio
 import logging
 from typing import Any, ClassVar, cast
 
-from homeassistant.components.climate import ClimateEntity, ClimateEntityDescription
+from homeassistant.components.climate import (
+    ClimateEntity,
+    ClimateEntityDescription,
+    ClimateServiceArgument,
+)
 from homeassistant.components.climate.const import (
-    ATTR_HVAC_MODE,
     ClimateEntityFeature,
     HVACAction,
     HVACMode,
@@ -240,7 +243,7 @@ class HyundaiKiaCarClimateControlSwitch(HyundaiKiaConnectEntity, ClimateEntity):
 
     async def async_set_temperature(self, **kwargs: Any) -> None:
         """Set the desired in-car temperature. Does not turn on the AC."""
-        if (hvac_mode := kwargs.get(ATTR_HVAC_MODE)) is not None:
+        if (hvac_mode := kwargs.get(ClimateServiceArgument.HVAC_MODE)) is not None:
             if kwargs.get(ATTR_TEMPERATURE) is not None:
                 self.climate_config.set_temp = kwargs.get(ATTR_TEMPERATURE)
             await self.async_set_hvac_mode(hvac_mode)
@@ -268,9 +271,3 @@ class HyundaiKiaCarClimateControlSwitch(HyundaiKiaConnectEntity, ClimateEntity):
                 self.vehicle.id, self.climate_config
             )
         self.async_write_ha_state()
-
-    # Home Assistant before 2026.11 reads the legacy property names.
-    if not hasattr(ClimateEntity, "native_temperature_unit"):
-        temperature_unit = native_temperature_unit
-        current_temperature = native_current_temperature
-        target_temperature = native_target_temperature

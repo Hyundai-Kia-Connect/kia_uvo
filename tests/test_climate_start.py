@@ -145,7 +145,7 @@ async def test_target_temperature_retains_setting_when_air_temp_is_none() -> Non
 
 
 async def test_set_temperature_with_hvac_mode_starts_climate() -> None:
-    """Calling set_temperature with ATTR_HVAC_MODE starts climate with the given temperature."""
+    """Passing hvac_mode starts climate at the requested temperature."""
     entity = _entity(air_control_is_on=False)
 
     await entity.async_set_temperature(temperature=22.5, hvac_mode=HVACMode.AUTO)

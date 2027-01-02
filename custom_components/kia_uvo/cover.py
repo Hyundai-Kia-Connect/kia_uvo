@@ -7,10 +7,10 @@ import logging
 from typing import Any, Final
 
 from homeassistant.components.cover import (
-    ATTR_POSITION,
     CoverEntity,
     CoverEntityDescription,
     CoverEntityFeature,
+    CoverServiceArgument,
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
@@ -148,7 +148,7 @@ class HyundaiKiaConnectCover(CoverEntity, HyundaiKiaConnectEntity):
 
     async def async_set_cover_position(self, **kwargs: Any) -> None:
         """Set the window to closed (0), vent (1-49) or open (50-100)."""
-        position = kwargs[ATTR_POSITION]
+        position = kwargs[CoverServiceArgument.POSITION]
         if position == 0:
             state = WINDOW_STATE.CLOSED
         elif position <= 49:

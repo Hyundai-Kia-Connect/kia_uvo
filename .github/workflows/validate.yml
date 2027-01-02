@@ -33,10 +33,10 @@ jobs:
           python-version: "3.15"
       - name: Install mypy and dependencies
         # hyundai_kia_connect_api is read from manifest.json so mypy checks
-        # against the library version the integration ships with;
-        # homeassistant pin tracks the current stable release.
+        # against the library version the integration ships with.
+        # Test against the minimum Core version declared in hacs.json.
         run: |
-          pip install mypy==2.3.1 homeassistant==2026.9.2 \
+          pip install mypy==2.3.1 homeassistant==2026.11.0 \
             "$(jq -r '.requirements[0]' custom_components/kia_uvo/manifest.json)"
       - name: Run mypy
         # Whole custom_components/kia_uvo/ package is strict-clean; this also
@@ -56,7 +56,7 @@ jobs:
         # hyundai_kia_connect_api is read from manifest.json so the tests
         # always run against the library version the integration ships with.
         run: |
-          pip install homeassistant==2026.9.2 pytest==9.1.1 pytest-asyncio==1.4.0 \
+          pip install homeassistant==2026.11.0 pytest==9.1.1 pytest-asyncio==1.4.0 \
             "$(jq -r '.requirements[0]' custom_components/kia_uvo/manifest.json)"
       - name: Run pytest
         run: pytest
@@ -73,7 +73,7 @@ jobs:
           python-version: "3.15"
       - name: Install test dependencies
         run: |
-          pip install homeassistant==2026.9.2 pytest==9.1.1 pytest-asyncio==1.4.0 \
+          pip install homeassistant==2026.11.0 pytest==9.1.1 pytest-asyncio==1.4.0 \
             pytest-cov==7.1.0 \
             "$(jq -r '.requirements[0]' custom_components/kia_uvo/manifest.json)"
       - name: Run pytest with coverage
