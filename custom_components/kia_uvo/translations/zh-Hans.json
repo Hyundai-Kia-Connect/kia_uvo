@@ -1006,6 +1006,11 @@
       "climate_duration": {
         "name": "空调持续时间"
       }
+    },
+    "update": {
+      "sw_update": {
+        "name": "Infotainment update"
+      }
     }
   }
 }

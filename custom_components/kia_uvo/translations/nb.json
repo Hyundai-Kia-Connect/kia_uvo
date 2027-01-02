@@ -1006,6 +1006,11 @@
       "climate_duration": {
         "name": "Klimavarighet"
       }
+    },
+    "update": {
+      "sw_update": {
+        "name": "Infotainment update"
+      }
     }
   }
 }

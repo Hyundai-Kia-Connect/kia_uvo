@@ -1006,6 +1006,11 @@
       "climate_duration": {
         "name": "Durée de la climatisation"
       }
+    },
+    "update": {
+      "sw_update": {
+        "name": "Infotainment update"
+      }
     }
   }
 }
