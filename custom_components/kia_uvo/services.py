@@ -7,7 +7,7 @@ from typing import Any, cast
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_DEVICE_ID
 from homeassistant.core import HomeAssistant, ServiceCall, callback
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry
 from hyundai_kia_connect_api import (
     ClimateRequestOptions,
@@ -340,7 +340,7 @@ def async_setup_services(hass: HomeAssistant) -> bool:
         vehicle_id = _get_vehicle_id_from_device(hass, call)
 
         if not await coordinator.async_supports_svm(vehicle_id):
-            raise HomeAssistantError("SVM is not available for this vehicle.")
+            raise ServiceValidationError("SVM is not available for this vehicle.")
 
         await coordinator.async_request_svm_capture(vehicle_id)
 
@@ -385,7 +385,7 @@ def _get_device_id(call: ServiceCall) -> str | None:
     device_id = call.data.get(ATTR_DEVICE_ID)
     if isinstance(device_id, list):
         if len(device_id) > 1:
-            raise HomeAssistantError("Target only one vehicle device per action")
+            raise ServiceValidationError("Target only one vehicle device per action")
         device_id = device_id[0] if device_id else None
     return device_id or None
 
@@ -403,10 +403,10 @@ def _get_vehicle_id_from_device(hass: HomeAssistant, call: ServiceCall) -> str:
             return next(iter(vehicles))
 
     if device_id is None:
-        raise HomeAssistantError("Select a vehicle device for this action")
+        raise ServiceValidationError("Select a vehicle device for this action")
     device_entry = device_registry.async_get(hass).async_get(device_id)
     if device_entry is None:
-        raise HomeAssistantError(f"Device {device_id} not found")
+        raise ServiceValidationError(f"Device {device_id} not found")
 
     coordinator = _get_coordinator_from_device(hass, call)
     known_vehicle_ids = coordinator.vehicle_manager.vehicles.keys()
@@ -419,8 +419,10 @@ def _get_vehicle_id_from_device(hass: HomeAssistant, call: ServiceCall) -> str:
     if len(matches) == 1:
         return matches.pop()
     if not matches:
-        raise HomeAssistantError(f"No active vehicle found for device {device_id}")
-    raise HomeAssistantError(f"Multiple active vehicles found for device {device_id}")
+        raise ServiceValidationError(f"No active vehicle found for device {device_id}")
+    raise ServiceValidationError(
+        f"Multiple active vehicles found for device {device_id}"
+    )
 
 
 def _get_coordinator_from_device(
@@ -434,10 +436,10 @@ def _get_coordinator_from_device(
     else:
         device_id = _get_device_id(call)
         if device_id is None:
-            raise HomeAssistantError("Select a vehicle device for this action")
+            raise ServiceValidationError("Select a vehicle device for this action")
         device_entry = device_registry.async_get(hass).async_get(device_id)
         if device_entry is None:
-            raise HomeAssistantError(f"Device {device_id} not found")
+            raise ServiceValidationError(f"Device {device_id} not found")
         config_entry_ids = device_entry.config_entries
         config_entry_id = next(
             (
@@ -452,7 +454,7 @@ def _get_coordinator_from_device(
             None,
         )
         if config_entry_id is None:
-            raise HomeAssistantError(
+            raise ServiceValidationError(
                 f"No {DOMAIN} config entry found for device {device_id}"
             )
         config_entry = hass.config_entries.async_get_entry(config_entry_id)
