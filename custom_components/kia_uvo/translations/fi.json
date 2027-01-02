@@ -1006,6 +1006,11 @@
       "climate_duration": {
         "name": "Ilmastoinnin kesto"
       }
+    },
+    "update": {
+      "sw_update": {
+        "name": "Infotainment update"
+      }
     }
   }
 }

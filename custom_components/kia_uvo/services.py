@@ -9,6 +9,7 @@ from homeassistant.const import ATTR_DEVICE_ID
 from homeassistant.core import HomeAssistant, ServiceCall, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry
+import homeassistant.helpers.config_validation as cv
 from hyundai_kia_connect_api import (
     ClimateRequestOptions,
     POICoord,
@@ -16,6 +17,7 @@ from hyundai_kia_connect_api import (
     ScheduleChargingClimateRequestOptions,
     WindowRequestOptions,
 )
+import voluptuous as vol
 
 from .const import DOMAIN, OffPeakChargingMode
 from .coordinator import HyundaiKiaConnectDataUpdateCoordinator
@@ -65,6 +67,24 @@ SUPPORTED_SERVICES = (
     SERVICE_SET_OFF_PEAK_CHARGING,
     SERVICE_CAPTURE_SVM_IMAGE,
 )
+
+SERVICE_SCHEMAS = {
+    # cv.boolean parses "false"/"off" (bool() would not); None still means unset.
+    SERVICE_SCHEDULE_CHARGING_AND_CLIMATE: vol.Schema(
+        {
+            vol.Optional(field): vol.Any(None, cv.boolean)
+            for field in (
+                "first_departure_enabled",
+                "second_departure_enabled",
+                "charging_enabled",
+                "off_peak_charge_only_enabled",
+                "climate_enabled",
+                "defrost",
+            )
+        },
+        extra=vol.ALLOW_EXTRA,
+    )
+}
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -231,7 +251,7 @@ def async_setup_services(hass: HomeAssistant) -> bool:
             departure_enabled: Any, departure_days: Any, departure_time: Any
         ) -> ScheduleChargingClimateRequestOptions.DepartureOptions:
             return ScheduleChargingClimateRequestOptions.DepartureOptions(
-                enabled=None if departure_enabled is None else bool(departure_enabled),
+                enabled=departure_enabled,
                 days=None
                 if departure_days is None
                 else [int(day) for day in departure_days],
@@ -246,22 +266,14 @@ def async_setup_services(hass: HomeAssistant) -> bool:
         second_departure = initialize_departure_option(
             second_departure_enabled, second_departure_days, second_departure_time
         )
-        if charging_enabled is not None:
-            charging_enabled = bool(charging_enabled)
         if off_peak_start_time is not None:
             off_peak_start_time = time.fromisoformat(off_peak_start_time)
         if off_peak_end_time is not None:
             off_peak_end_time = time.fromisoformat(off_peak_end_time)
-        if off_peak_charge_only_enabled is not None:
-            off_peak_charge_only_enabled = bool(off_peak_charge_only_enabled)
-        if climate_enabled is not None:
-            climate_enabled = bool(climate_enabled)
         if temperature is not None:
             temperature = float(temperature)
         if temperature_unit is not None:
             temperature_unit = int(temperature_unit)
-        if defrost is not None:
-            defrost = bool(defrost)
 
         schedule_options = ScheduleChargingClimateRequestOptions(
             first_departure=first_departure,
@@ -369,7 +381,9 @@ def async_setup_services(hass: HomeAssistant) -> bool:
     }
 
     for service in SUPPORTED_SERVICES:
-        hass.services.async_register(DOMAIN, service, services[service])
+        hass.services.async_register(
+            DOMAIN, service, services[service], schema=SERVICE_SCHEMAS.get(service)
+        )
     return True
 
 

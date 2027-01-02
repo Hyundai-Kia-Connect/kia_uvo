@@ -63,6 +63,8 @@ from .const import (
     DOMAIN,
     HOME_ASSISTANT_TO_API_LANGUAGE,
     PUSH_REFRESH_THROTTLE_S,
+    SW_UPDATE_REFRESH_SECONDS,
+    SW_UPDATE_RETRY_SECONDS,
     OffPeakChargingMode,
 )
 
@@ -101,6 +103,7 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
         self._vehicle_failures: dict[str, int] = {}
         # Climate-duration select option per vehicle ("auto" = lib default).
         self._climate_duration_options: dict[str, str] = {}
+        self._sw_update_backoff: dict[str, dt.datetime] = {}
 
         self.vehicle_manager = VehicleManager(
             region=config_entry.data[CONF_REGION],
@@ -263,6 +266,7 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
                 raise UpdateFailed(f"Error communicating with API: {err}") from err
             else:
                 self._vehicle_failures.pop(vehicle_id, None)
+                await self._async_refresh_sw_update(vehicle_id)
         self._failed_vehicles = failed
 
     async def _async_poll_vehicle(self, vehicle_id: str, *, mode: PollMode) -> None:
@@ -296,6 +300,44 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
                 self.vehicle_manager.update_vehicle_with_cached_state, vehicle_id
             )
 
+    async def _async_refresh_sw_update(self, vehicle_id: str) -> None:
+        """Check the update catalog once a week for eligible vehicles."""
+        vehicle = self.vehicle_manager.vehicles[vehicle_id]
+        if (
+            not vehicle.enabled
+            or vehicle.supports.sw_update_info is not True
+            or not vehicle.VIN
+            or not vehicle.software_version
+        ):
+            return
+        now = dt_util.utcnow()
+        if (
+            vehicle.sw_update_last_updated_at is not None
+            and vehicle.sw_update_last_updated_at
+            > now - timedelta(seconds=SW_UPDATE_REFRESH_SECONDS)
+        ):
+            return
+        next_attempt = self._sw_update_backoff.get(vehicle_id)
+        if next_attempt is not None and next_attempt > now:
+            return
+        try:
+            await self.hass.async_add_executor_job(
+                self.vehicle_manager.update_sw_update_info, vehicle_id
+            )
+            self._sw_update_backoff.pop(vehicle_id, None)
+        except Exception as err:  # BLE001 — resilient vendor HTTP
+            self._sw_update_backoff[vehicle_id] = dt_util.utcnow() + timedelta(
+                seconds=SW_UPDATE_RETRY_SECONDS
+            )
+            _LOGGER.warning(
+                "%s - Failed to check for infotainment updates for %s (%s). "
+                "Will retry on the first poll after %s hours",
+                DOMAIN,
+                vehicle.name,
+                type(err).__name__,
+                SW_UPDATE_RETRY_SECONDS // 3600,
+            )
+
     def _log_vehicle_failure(self, vehicle_id: str, err: Exception) -> None:
         vehicle = self.vehicle_manager.vehicles[vehicle_id]
         failures = self._vehicle_failures.get(vehicle_id, 0) + 1
@@ -320,6 +362,10 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
                 vehicle_id,
                 failures,
             )
+
+    def sw_update_portal_available(self, vehicle_id: str) -> bool:
+        """Return whether the last catalog request succeeded or has yet to run."""
+        return vehicle_id not in self._sw_update_backoff
 
     def vehicle_available(self, vehicle_id: str) -> bool:
         """Return False if the vehicle's last poll failed."""
