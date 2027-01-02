@@ -353,7 +353,6 @@ schedule_charging_and_climate:
               value: "6"
     first_departure_time:
       required: false
-      default: false
       selector:
         time:
     second_departure_enabled:
@@ -386,17 +385,14 @@ schedule_charging_and_climate:
               value: "6"
     second_departure_time:
       required: false
-      default: false
       selector:
         time:
     off_peak_start_time:
       required: false
-      default: false
       selector:
         time:
     off_peak_end_time:
       required: false
-      default: false
       selector:
         time:
     off_peak_charge_only_enabled:

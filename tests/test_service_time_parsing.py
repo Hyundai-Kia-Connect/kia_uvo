@@ -1,10 +1,12 @@
 """Service time fields arrive as HH:MM:SS strings from HA's time selector."""
 
 from datetime import time
+from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+import yaml
 
 from custom_components.kia_uvo import services
 
@@ -61,3 +63,27 @@ async def test_schedule_charging_and_climate_parses_times(
     assert options.second_departure.time is None
     assert options.off_peak_start_time == time(22, 30)
     assert options.off_peak_end_time == time(6, 0)
+
+
+async def test_schedule_optional_time_defaults_can_be_dispatched(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    descriptions = yaml.safe_load(
+        Path(services.__file__).with_suffix(".yaml").read_text(encoding="utf-8")
+    )
+    fields = descriptions[services.SERVICE_SCHEDULE_CHARGING_AND_CLIMATE]["fields"]
+    defaults = {
+        field: description["default"]
+        for field, description in fields.items()
+        if "time" in description.get("selector", {}) and "default" in description
+    }
+
+    coordinator = await _call(
+        monkeypatch, services.SERVICE_SCHEDULE_CHARGING_AND_CLIMATE, defaults
+    )
+
+    options = coordinator.async_schedule_charging_and_climate.await_args.args[1]
+    assert options.first_departure.time is None
+    assert options.second_departure.time is None
+    assert options.off_peak_start_time is None
+    assert options.off_peak_end_time is None
