@@ -99,6 +99,7 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
         self._svm_render_lock = asyncio.Lock()
         # Vehicles whose last poll failed with a vehicle-scoped API error.
         self._failed_vehicles: set[str] = set()
+        self._push_refresh_pending: set[str] = set()
         # Consecutive failed polls per vehicle (drives the "skip it" hint).
         self._vehicle_failures: dict[str, int] = {}
         # Climate-duration select option per vehicle ("auto" = lib default).
@@ -1008,43 +1009,49 @@ class HyundaiKiaConnectDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
         return self._push_enabled
 
     def _push_status_callback(self, vehicle_id: str, topic_type: str) -> None:
-        """Bridged from the transport thread on CarStatus deliveries.
-
-        Schedules a force refresh (throttled, see _schedule_push_refresh)
-        so the status entities update without waiting for the next poll.
-        """
+        """Forward CarStatus messages to the HA event loop."""
         _LOGGER.debug(
-            "%s - Push status update for %s, type=%s, scheduling refresh",
-            DOMAIN,
-            vehicle_id,
-            topic_type,
+            "%s - CarStatus push for %s, type=%s", DOMAIN, vehicle_id, topic_type
         )
-        self.hass.loop.call_soon_threadsafe(self._schedule_push_refresh, vehicle_id)
+        self.hass.loop.call_soon_threadsafe(
+            self._schedule_push_refresh, vehicle_id, topic_type
+        )
 
-    def _schedule_push_refresh(self, vehicle_id: str) -> None:
-        """Schedule a force refresh for a vehicle on the HA event loop.
-
-        Throttled against the car's own last_scanned_at: bursty CarStatus
-        pushes overlapping the poll cycle trigger server-side 400-004
-        duplicate-request errors. A skipped refresh is harmless: the
-        next push or poll converges state.
-        """
+    def _push_refresh_due(self, vehicle_id: str) -> bool:
         vehicle = self.vehicle_manager.vehicles.get(vehicle_id)
-        if vehicle is None:
-            _LOGGER.debug(
-                "%s - Push refresh skipped for unknown vehicle %s", DOMAIN, vehicle_id
-            )
-            return
-        if vehicle.last_scanned_at is not None and dt.datetime.now(
+        if vehicle is None or not vehicle.enabled:
+            return False
+        return vehicle.last_scanned_at is None or dt.datetime.now(
             dt.UTC
-        ) - vehicle.last_scanned_at < dt.timedelta(seconds=PUSH_REFRESH_THROTTLE_S):
+        ) - vehicle.last_scanned_at >= dt.timedelta(seconds=PUSH_REFRESH_THROTTLE_S)
+
+    def _schedule_push_refresh(self, vehicle_id: str, topic_type: str) -> None:
+        """Schedule a cached update without waking the vehicle."""
+        if (
+            topic_type == "Connect"
+            or vehicle_id in self._push_refresh_pending
+            or not self._push_refresh_due(vehicle_id)
+        ):
+            return
+        self._push_refresh_pending.add(vehicle_id)
+        task = self.hass.async_create_task(self.async_update_vehicle_cached(vehicle_id))
+        task.add_done_callback(lambda _: self._push_refresh_pending.discard(vehicle_id))
+
+    async def async_update_vehicle_cached(self, vehicle_id: str) -> None:
+        """Read the reporting vehicle without resetting the account poll timer."""
+        try:
+            await self.async_check_and_refresh_token()
+            if not self._push_refresh_due(vehicle_id):
+                return
+            await self._async_poll_vehicle(vehicle_id, mode="cached")
+        except Exception as err:
             _LOGGER.debug(
-                "%s - Push refresh skipped (throttled, last scan %ss ago)",
-                DOMAIN,
-                vehicle.last_scanned_at,
+                "%s - Cached push update failed: %s", DOMAIN, err, exc_info=True
             )
             return
-        self.hass.async_create_task(self.async_force_refresh_vehicle(vehicle_id))
+        self._failed_vehicles.discard(vehicle_id)
+        self._vehicle_failures.pop(vehicle_id, None)
+        self.async_update_listeners()
 
     def _push_connection_callback(self, connected: bool) -> None:
         """Bridged from the transport thread on connection state changes.

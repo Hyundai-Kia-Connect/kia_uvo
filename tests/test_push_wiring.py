@@ -197,6 +197,9 @@ def _shim_coordinator(hass: MagicMock) -> HyundaiKiaConnectDataUpdateCoordinator
     vehicle = Vehicle(id="v1")
     coordinator.vehicle_manager.vehicles = {"v1": vehicle}
     coordinator._push_enabled = True
+    coordinator._push_refresh_pending = set()
+    coordinator._failed_vehicles = set()
+    coordinator._vehicle_failures = {}
     coordinator.config_entry = MagicMock()
     coordinator.data: dict = {}
     # DataUpdateCoordinator machinery is out of scope for the shim; the
@@ -322,19 +325,111 @@ class TestCallbacks:
         coordinator = _shim_coordinator(MagicMock())
         call_soon, _ = _patch_hass(coordinator)
         coordinator._push_status_callback("v1", "Status")
-        call_soon.assert_called_with(coordinator._schedule_push_refresh, "v1")
+        call_soon.assert_called_with(coordinator._schedule_push_refresh, "v1", "Status")
 
-    def test_schedule_refresh_for_known_vehicle_tasks_force_refresh(self):
+    @pytest.fixture
+    def push(self):
+        coordinator = _shim_coordinator(MagicMock())
+        _patch_hass(coordinator)
+        tasks = []
+
+        def schedule(coro):
+            task = asyncio.create_task(coro)
+            tasks.append(task)
+            return task
+
+        coordinator.hass.async_create_task = schedule
+        coordinator.async_update_listeners = MagicMock()
+        coordinator.async_set_updated_data = MagicMock()
+        coordinator.vehicle_manager.update_vehicle_with_cached_state = MagicMock()
+        coordinator.vehicle_manager.force_refresh_vehicle_state = MagicMock()
+        return coordinator, tasks
+
+    @pytest.mark.asyncio
+    async def test_push_recovers_only_the_reporting_vehicle(self, push):
+        coordinator, tasks = push
+        coordinator._async_poll_vehicle = AsyncMock(
+            wraps=coordinator._async_poll_vehicle
+        )
+        coordinator.last_update_success = False
+        coordinator._failed_vehicles = {"v1", "v2"}
+        coordinator._vehicle_failures = {"v1": 1, "v2": 2}
+        coordinator._schedule_push_refresh("v1", "Status")
+        await asyncio.gather(*tasks)
+
+        vm = coordinator.vehicle_manager
+        coordinator._async_poll_vehicle.assert_awaited_once_with("v1", mode="cached")
+        vm.update_vehicle_with_cached_state.assert_called_once_with("v1")
+        vm.force_refresh_vehicle_state.assert_not_called()
+        assert coordinator._failed_vehicles == {"v2"}
+        assert coordinator._vehicle_failures == {"v2": 2}
+        assert not coordinator.last_update_success
+        coordinator.async_set_updated_data.assert_not_called()
+        coordinator.async_update_listeners.assert_called_once_with()
+
+    @pytest.mark.asyncio
+    async def test_push_burst_is_coalesced_per_vehicle(self, push):
+        coordinator, tasks = push
+        vm = coordinator.vehicle_manager
+        vm.vehicles["v2"] = Vehicle(id="v2")
+        for vehicle_id in ("v1", "v1", "v2"):
+            coordinator._schedule_push_refresh(vehicle_id, "Status")
+        await asyncio.gather(*tasks)
+        assert sorted(
+            c.args[0] for c in vm.update_vehicle_with_cached_state.call_args_list
+        ) == ["v1", "v2"]
+
+    @pytest.mark.asyncio
+    async def test_failed_push_allows_next_push_without_force_refresh(self, push):
+        coordinator, tasks = push
+        vm = coordinator.vehicle_manager
+        vm.update_vehicle_with_cached_state.side_effect = [TimeoutError(), None]
+        coordinator._schedule_push_refresh("v1", "Status")
+        await asyncio.gather(*tasks)
+        coordinator.async_update_listeners.assert_not_called()
+        coordinator._schedule_push_refresh("v1", "Status")
+        await asyncio.gather(*tasks)
+        assert vm.update_vehicle_with_cached_state.call_count == 2
+        vm.force_refresh_vehicle_state.assert_not_called()
+        coordinator.async_update_listeners.assert_called_once_with()
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("change", ["disabled", "polled"])
+    async def test_push_rechecks_vehicle_after_token_refresh(self, push, change):
+        coordinator, tasks = push
+        vm = coordinator.vehicle_manager
+        coordinator._schedule_push_refresh("v1", "Status")
+        if change == "disabled":
+            vm.vehicles["v1"].enabled = False
+        else:
+            vm.vehicles["v1"].last_scanned_at = dt.datetime.now(dt.UTC)
+        await asyncio.gather(*tasks)
+        vm.update_vehicle_with_cached_state.assert_not_called()
+        coordinator.async_update_listeners.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_cancelled_push_releases_vehicle(self, push):
+        coordinator, tasks = push
+        coordinator._schedule_push_refresh("v1", "Status")
+        tasks[0].cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await tasks[0]
+        coordinator._schedule_push_refresh("v1", "Status")
+        await tasks[1]
+        coordinator.vehicle_manager.update_vehicle_with_cached_state.assert_called_once_with(
+            "v1"
+        )
+
+    def test_connect_push_skips_refresh(self):
         coordinator = _shim_coordinator(MagicMock())
         _, created = _patch_hass(coordinator)
-        coordinator._schedule_push_refresh("v1")
-        assert len(created) == 1
-        assert created[0].cr_code.co_name == "async_force_refresh_vehicle"
+        coordinator._schedule_push_refresh("v1", "Connect")
+        assert created == []
 
     def test_schedule_refresh_skips_unknown_vehicle(self):
         coordinator = _shim_coordinator(MagicMock())
         _, created = _patch_hass(coordinator)
-        coordinator._schedule_push_refresh("ghost")
+        coordinator._schedule_push_refresh("ghost", "Status")
         assert created == []
 
     def test_connection_callback_bridges_to_loop(self):
@@ -344,7 +439,7 @@ class TestCallbacks:
         call_soon.assert_called_with(coordinator._schedule_connection_refresh)
 
 
-class TestForceRefreshThrottle:
+class TestPushRefreshThrottle:
     """The throttle guards the push path, not the manual refresh."""
 
     def _coordinator_with_vehicle(self, last_scanned_at):
@@ -356,19 +451,19 @@ class TestForceRefreshThrottle:
 
     def test_push_refresh_runs_from_no_scan(self):
         coordinator, created = self._coordinator_with_vehicle(None)
-        coordinator._schedule_push_refresh("v1")
-        assert [c.cr_code.co_name for c in created] == ["async_force_refresh_vehicle"]
+        coordinator._schedule_push_refresh("v1", "Status")
+        assert len(created) == 1
 
     def test_push_refresh_throttled_within_60s_of_last_scan(self):
         recent = dt.datetime.now(dt.UTC) - dt.timedelta(seconds=30)
         coordinator, created = self._coordinator_with_vehicle(recent)
-        coordinator._schedule_push_refresh("v1")
+        coordinator._schedule_push_refresh("v1", "Status")
         assert created == []
 
     def test_push_refresh_runs_again_after_the_window(self):
         stale = dt.datetime.now(dt.UTC) - dt.timedelta(seconds=61)
         coordinator, created = self._coordinator_with_vehicle(stale)
-        coordinator._schedule_push_refresh("v1")
+        coordinator._schedule_push_refresh("v1", "Status")
         assert len(created) == 1
         created[0].close()
 
@@ -379,11 +474,6 @@ class TestForceRefreshThrottle:
         asyncio.run(coordinator.async_force_refresh_vehicle("v1"))
         assert created == []  # manual refresh runs inline, not as a task
         assert coordinator.vehicle_manager.api.calls.count("force_refresh") == 1
-
-    def test_push_refresh_skips_unknown_vehicle(self):
-        coordinator, created = self._coordinator_with_vehicle(None)
-        coordinator._schedule_push_refresh("ghost")
-        assert created == []
 
 
 @pytest.mark.parametrize("topic_type", ["Status", "Location"])
